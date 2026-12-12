@@ -1,0 +1,42 @@
+
+# Entorno virtual de Python
+.venv/
+venv/
+
+# Archivos compilados de Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Variables de entorno y credenciales
+.env
+.env.*
+!.env.example
+.aws/
+*.pem
+*.key
+
+# Archivos del sistema macOS
+.DS_Store
+
+# Configuración local del IDE
+.vscode/
+.idea/
+
+# Archivos temporales
+*.log
+tmp/
+
+# Archivos de distribución
+build/
+dist/
+*.egg-info/
+*.zip
+
+# Pruebas
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Documentos generados
+generated/
