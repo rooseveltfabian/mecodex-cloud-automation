@@ -74,3 +74,23 @@ En desarrollo.
 La arquitectura corresponde a la solución propuesta.
 Las funcionalidades serán implementadas y validadas
 durante la ejecución del proyecto.
+
+
+
+## Delimitación temporal del alcance
+
+Para la primera versión del MVP se utilizará un JWT
+preconfigurado para consumir la API REST de Mecodex.
+
+No se implementarán mecanismos de inicio de sesión,
+administración de usuarios ni renovación automática
+de tokens.
+
+La aplicación web estará destinada exclusivamente
+a pruebas en un entorno de acceso restringido.
+
+Estas funcionalidades se aplazan para una futura
+versión del proyecto, priorizando la generación de
+estados de cuenta PDF, el almacenamiento en Amazon S3,
+el envío de correos electrónicos y la automatización
+mediante servicios de AWS.
