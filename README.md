@@ -284,3 +284,166 @@ Las pruebas omitidas corresponden a envíos reales de correo electrónico, los c
 - Recuperación de referencias de documentos ante fallos parciales de notificación.
 
 Para un despliegue en producción será necesario fortalecer la gestión de secretos, la autorización por tenant, el control de concurrencia, la idempotencia de las operaciones de negocio y la recuperación ante fallos parciales.
+
+## Aplicación web Mecodex Cloud Automation
+
+El proyecto incorpora una aplicación web desarrollada con Flask, Jinja2, HTML, CSS y JavaScript, que permite interactuar con los servicios distribuidos implementados en AWS.
+
+### Funcionalidades
+
+- Consulta de indicadores de cartera mediante AWS Lambda.
+- Generación remota de estados de cuenta en formato PDF.
+- Generación y envío de documentos mediante una única invocación.
+- Consulta del historial de documentos almacenados en Amazon S3.
+- Filtrado de documentos por estado de notificación.
+- Visualización y descarga de archivos PDF.
+- Consulta de información detallada de cada documento.
+- Envío de documentos previamente generados.
+- Actualización automática del historial después del procesamiento.
+- Manejo de errores de comunicación, procesamiento y almacenamiento.
+- Validación de integridad documental mediante SHA-256.
+
+### Ejecución local
+
+Desde la raíz del repositorio, con las dependencias instaladas y las credenciales de AWS configuradas:
+
+```bash
+python -m web.app
+```
+
+La aplicación estará disponible en:
+
+http://127.0.0.1:5000/
+
+### API REST
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| GET | `/` | Dashboard principal. |
+| GET | `/health` | Comprobación de disponibilidad de Flask. |
+| GET | `/api/cartera` | Consulta remota de indicadores de cartera. |
+| POST | `/api/estados-cuenta/generar` | Generación de estado de cuenta. |
+| POST | `/api/estados-cuenta/generar-y-enviar` | Procesamiento integral de generación y envío. |
+| POST | `/api/estados-cuenta/enviar` | Envío de un documento existente. |
+| GET | `/api/documentos` | Consulta del historial documental. |
+| GET | `/api/documentos/<documento_id>` | Consulta individual del documento. |
+| GET | `/api/documentos/<documento_id>/pdf` | Visualización y descarga de PDF. |
+
+### Contenerización mediante Docker
+
+La aplicación web se ejecuta dentro de un contenedor Docker basado en Python 3.12, utilizando Gunicorn como servidor WSGI.
+
+Características de la imagen:
+
+- Imagen: `mecodex-cloud-automation:1.0.0`.
+- Imagen base: `python:3.12-slim`.
+- Servidor WSGI: Gunicorn.
+- Usuario de ejecución sin privilegios de administrador.
+- Puerto interno: 5000.
+- Puerto externo: 5001.
+- Publicación restringida a la interfaz local.
+- Health check automatizado.
+- Credenciales suministradas durante la ejecución.
+- Envíos de correo deshabilitados por defecto.
+
+### Configuración del entorno Docker
+
+Crear el archivo de configuración a partir de la plantilla:
+
+```bash
+cp .env.web.example .env.web
+```
+
+Configurar las credenciales temporales de AWS Academy y verificar la región, el nombre de la función Lambda y el prefijo del bucket S3.
+
+El archivo `.env.web` contiene información sensible y no debe incluirse en el repositorio.
+
+### Construcción de la imagen
+
+```bash
+docker build -t mecodex-cloud-automation:1.0.0 .
+```
+
+### Ejecución del contenedor
+
+```bash
+docker run -d \
+    --name mecodex-web \
+    --env-file .env.web \
+    -p 127.0.0.1:5001:5000 \
+    mecodex-cloud-automation:1.0.0
+```
+
+Acceder a la aplicación mediante:
+
+http://127.0.0.1:5001/
+
+### Verificación del contenedor
+
+```bash
+docker ps
+docker logs mecodex-web
+curl http://127.0.0.1:5001/health
+```
+
+### Administración del contenedor
+
+```bash
+docker stop mecodex-web
+docker start mecodex-web
+docker restart mecodex-web
+docker rm -f mecodex-web
+```
+
+Los documentos permanecen almacenados en Amazon S3 independientemente del ciclo de vida del contenedor, mientras se conserve la infraestructura AWS correspondiente.
+
+Cuando las credenciales temporales de AWS Academy expiren, será necesario actualizar `.env.web` y recrear el contenedor.
+
+### Resultados de la contenerización
+
+La imagen Docker fue construida y ejecutada exitosamente sobre una arquitectura ARM64.
+
+Durante las pruebas realizadas se obtuvieron los siguientes resultados:
+
+| Indicador | Resultado |
+|---|---|
+| Versión Python | 3.12.16 |
+| Arquitectura | aarch64 |
+| Tamaño de imagen | 340 MB |
+| Tiempo de construcción inicial | 22,4 segundos |
+| Tiempo de reconstrucción con caché | 0,6 segundos |
+| Health check | Exitoso |
+| Conexión AWS mediante STS | Exitosa |
+| Invocación remota de Lambda | Exitosa |
+| Recuperación de documentos desde S3 | Exitosa |
+
+### Pruebas finales de regresión
+
+El 24 de diciembre de 2026 se ejecutó la suite completa de pruebas automatizadas:
+
+```bash
+RUN_EMAIL_SEND_TEST=false python -m pytest tests/ -v -s
+```
+
+Resultados obtenidos:
+
+- 103 casos de prueba recopilados.
+- 99 pruebas exitosas.
+- 4 pruebas omitidas intencionalmente.
+- 0 pruebas fallidas.
+- Tiempo total de ejecución: 35,79 segundos.
+- Tasa de éxito de las pruebas ejecutadas: 100%.
+
+Las pruebas omitidas corresponden a operaciones de envío real de correo electrónico que requieren autorización explícita y fueron validadas individualmente durante el desarrollo.
+
+### Seguridad y limitaciones del alcance académico
+
+La aplicación utiliza información real para la consulta consolidada de cartera, pero la generación y el envío de documentos se restringen al cliente ficticio `DEMO-LAMBDA`.
+
+Los envíos se realizan exclusivamente al destinatario autorizado mediante el modo seguro de pruebas.
+
+Los registros documentales de demostración incluyen resultados de pruebas con SMTP real y simulado.
+
+La aplicación web no incorpora autenticación propia, por lo que su ejecución está limitada al entorno local.
+
+Para una futura implementación en producción será necesario incorporar autenticación y autorización por tenant, gestión centralizada de secretos, control de concurrencia, idempotencia de operaciones de negocio, paginación documental y una estrategia de infraestructura permanente.
