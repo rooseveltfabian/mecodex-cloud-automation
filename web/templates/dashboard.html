@@ -1,0 +1,459 @@
+
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>{{ app_name }}</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/styles.css') }}"
+    >
+</head>
+
+<body>
+
+    <header class="header">
+
+        <div class="container">
+
+            <h1>{{ app_name }}</h1>
+
+            <p>
+                Plataforma de automatización de estados de cuenta
+            </p>
+
+        </div>
+
+    </header>
+
+    <main class="container">
+
+        <section class="section-header">
+
+            <div>
+
+                <h2>Resumen de cartera</h2>
+
+                <p class="subtitle">
+                    Información consultada mediante AWS Lambda
+                </p>
+
+            </div>
+
+            <button
+                id="btn-consultar"
+                type="button"
+                class="button"
+            >
+                Consultar cartera
+            </button>
+
+        </section>
+
+        <div
+            id="mensaje"
+            class="message"
+            role="status"
+            aria-live="polite"
+        >
+            Seleccione Consultar cartera para iniciar.
+        </div>
+
+        <section class="dashboard-grid">
+
+            <article class="card">
+
+                <span class="card-label">
+                    Clientes con saldo
+                </span>
+
+                <strong
+                    id="total-clientes"
+                    class="card-value"
+                >
+                    —
+                </strong>
+
+            </article>
+
+            <article class="card">
+
+                <span class="card-label">
+                    Clientes en mora
+                </span>
+
+                <strong
+                    id="clientes-mora"
+                    class="card-value"
+                >
+                    —
+                </strong>
+
+            </article>
+
+            <article class="card">
+
+                <span class="card-label">
+                    Créditos en mora
+                </span>
+
+                <strong
+                    id="creditos-mora"
+                    class="card-value"
+                >
+                    —
+                </strong>
+
+            </article>
+
+            <article class="card">
+
+                <span class="card-label">
+                    Clientes en mora con correo
+                </span>
+
+                <strong
+                    id="clientes-correo"
+                    class="card-value"
+                >
+                    —
+                </strong>
+
+            </article>
+
+        </section>
+
+        <section class="panel">
+
+            <h3>Información de la consulta</h3>
+
+            <p>
+                Fecha de corte:
+                <strong id="fecha-corte">—</strong>
+            </p>
+
+            <p>
+                Clientes en mora sin correo:
+                <strong id="clientes-sin-correo">—</strong>
+            </p>
+
+            <p>
+                Request ID:
+                <span id="request-id">—</span>
+            </p>
+
+        </section>
+
+
+        <section class="panel">
+
+            <h3>Procesamiento de estados de cuenta</h3>
+
+            <p class="subtitle">
+                Generación y notificación mediante AWS Lambda
+            </p>
+
+            <div class="demo-client">
+
+                <div>
+                    <strong>Cliente de demostración</strong>
+
+                    <p>DEMO-LAMBDA</p>
+                </div>
+
+                <span class="demo-label">
+                    Modo de pruebas
+                </span>
+
+            </div>
+
+            <p class="subtitle">
+                Los documentos se generan con información ficticia.
+                Los correos se envían exclusivamente al
+                destinatario autorizado.
+            </p>
+
+            <div class="action-buttons">
+
+                <button
+                    id="btn-generar"
+                    class="button"
+                    type="button"
+                >
+                    Generar estado de cuenta
+                </button>
+
+                <button
+                    id="btn-generar-enviar"
+                    class="button button-secondary"
+                    type="button"
+                >
+                    Generar y enviar por correo
+                </button>
+
+            </div>
+
+            <div
+                id="mensaje-procesamiento"
+                class="message"
+                role="status"
+                aria-live="polite"
+            >
+                Seleccione una operación para comenzar.
+            </div>
+
+        </section>
+
+        <section
+            id="panel-resultado"
+            class="panel"
+            hidden
+        >
+
+            <h3>Resultado del procesamiento</h3>
+
+            <dl class="result-grid">
+
+                <div>
+                    <dt>Documento ID</dt>
+                    <dd id="resultado-documento-id">—</dd>
+                </div>
+
+                <div>
+                    <dt>Cliente</dt>
+                    <dd id="resultado-cliente">—</dd>
+                </div>
+
+                <div>
+                    <dt>Estado del documento</dt>
+                    <dd id="resultado-estado">—</dd>
+                </div>
+
+                <div>
+                    <dt>Estado del correo</dt>
+                    <dd id="resultado-correo">—</dd>
+                </div>
+
+                <div>
+                    <dt>Tamaño del PDF</dt>
+                    <dd id="resultado-tamano">—</dd>
+                </div>
+
+                <div>
+                    <dt>Bucket de almacenamiento</dt>
+                    <dd id="resultado-bucket">—</dd>
+                </div>
+
+                <div>
+                    <dt>Fecha de generación</dt>
+                    <dd id="resultado-fecha">—</dd>
+                </div>
+
+                <div>
+                    <dt>Request ID</dt>
+                    <dd id="resultado-request-id">—</dd>
+                </div>
+
+            </dl>
+
+        </section>
+
+
+        <section class="panel">
+
+            <div class="section-header">
+
+                <div>
+                    <h3>Historial de documentos</h3>
+
+                    <p class="subtitle">
+                        Estados de cuenta almacenados en Amazon S3
+                    </p>
+                </div>
+
+                <button
+                    id="btn-actualizar-historial"
+                    class="button"
+                    type="button"
+                >
+                    Actualizar historial
+                </button>
+
+            </div>
+
+            <div class="history-summary">
+
+                <div class="summary-item">
+                    <span>Documentos generados</span>
+                    <strong id="historial-total">—</strong>
+                </div>
+
+                <div class="summary-item">
+                    <span>Correos enviados</span>
+                    <strong id="historial-enviados">—</strong>
+                </div>
+
+                <div class="summary-item">
+                    <span>Pendientes de envío</span>
+                    <strong id="historial-pendientes">—</strong>
+                </div>
+
+            </div>
+
+            <div class="history-filters">
+
+                <label for="filtro-estado">
+                    Estado del correo
+                </label>
+
+                <select id="filtro-estado">
+
+                    <option value="TODOS">
+                        Todos los estados
+                    </option>
+
+                    <option value="ENVIADO">
+                        Enviados
+                    </option>
+
+                    <option value="PENDIENTE">
+                        Pendientes
+                    </option>
+
+                    <option value="ERROR_ENVIO">
+                        Error de envío
+                    </option>
+
+                    <option value="ENVIO_INCIERTO">
+                        Envío incierto
+                    </option>
+
+                    <option value="ENVIANDO">
+                        En procesamiento
+                    </option>
+
+                    <option value="SIN_CORREO">
+                        Sin correo
+                    </option>
+
+                </select>
+
+            </div>
+
+            <div
+                id="mensaje-historial"
+                class="message"
+                role="status"
+                aria-live="polite"
+            >
+                Seleccione Actualizar historial.
+            </div>
+
+            <div class="table-container">
+
+                <table class="history-table">
+
+                    <thead>
+                        <tr>
+                            <th>Documento</th>
+                            <th>Cliente</th>
+                            <th>Fecha de generación</th>
+                            <th>Estado correo</th>
+                            <th>Tamaño</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="historial-body">
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+        <section
+            id="panel-detalle-documento"
+            class="panel"
+            hidden
+        >
+
+            <div class="section-header">
+
+                <h3>Detalle del documento</h3>
+
+                <button
+                    id="btn-cerrar-detalle"
+                    class="button button-secondary"
+                    type="button"
+                >
+                    Cerrar
+                </button>
+
+            </div>
+
+            <dl
+                id="detalle-documento"
+                class="result-grid"
+            >
+            </dl>
+
+        </section>
+
+        <section
+            id="panel-visor-pdf"
+            class="panel"
+            hidden
+        >
+
+            <div class="section-header">
+
+                <h3>Visualización del estado de cuenta</h3>
+
+                <button
+                    id="btn-cerrar-visor"
+                    class="button button-secondary"
+                    type="button"
+                >
+                    Cerrar documento
+                </button>
+
+            </div>
+
+            <iframe
+                id="visor-pdf"
+                class="pdf-viewer"
+                title="Visualización del estado de cuenta PDF"
+            >
+            </iframe>
+
+        </section>
+
+
+
+    </main>
+
+    <footer>
+
+        Mecodex Cloud Automation |
+        AWS Lambda · Amazon S3 · Mecodex API
+
+    </footer>
+
+    <script
+        src="{{ url_for('static', filename='js/main.js') }}"
+        defer
+    ></script>
+
+</body>
+
+</html>
