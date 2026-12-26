@@ -1,449 +1,718 @@
 
 # Mecodex Cloud Automation
 
-## Descripción
+**Versión 1.1.0 | Proyecto académico de Computación Distribuida**
 
-Proyecto académico de Computación Distribuida orientado
-a la automatización de estados de cuenta y gestión
-preventiva de cartera mediante servicios de AWS.
+Plataforma distribuida para la automatización de estados de
+cuenta y gestión preventiva de cartera de Mecodex ERP,
+implementada mediante servicios de Amazon Web Services (AWS).
 
-La solución se integrará con Mecodex ERP para identificar
-clientes con cuotas de crédito vencidas, generar estados
-de cuenta en formato PDF, enviarlos por correo electrónico
-y almacenar los documentos en Amazon S3.
+## 1. Información del proyecto
 
-## Objetivo
+| Parámetro | Descripción |
+|---|---|
+| Asignatura | Computación Distribuida |
+| Modalidad | Desarrollo individual |
+| Entorno de nube | AWS Academy Learner Lab |
+| Región AWS | us-east-1 |
+| Versión | 1.1.0 |
+| Estado | MVP implementado y desplegado |
 
-Diseñar, desarrollar y desplegar una solución distribuida
-que permita automatizar la generación y el envío de estados
-de cuenta, tanto de manera programada como manual.
+### Enlaces
 
-## Arquitectura
+- Aplicación: [Mecodex Cloud Automation](http://100.53.110.150:5000)
+- Repositorio: [GitHub](https://github.com/rooseveltfabian/mecodex-cloud-automation)
 
-La solución contempla los siguientes componentes:
+La disponibilidad de la aplicación depende de la vigencia
+del laboratorio AWS Academy y de la dirección IP pública
+asignada a la instancia EC2.
 
-- Mecodex ERP: API REST y MySQL.
-- Amazon EC2.
-- AWS Lambda.
-- Amazon S3.
-- Amazon EventBridge.
-- AWS IAM.
-- Amazon CloudWatch.
-- Amazon VPC.
-- Gmail SMTP.
+El repositorio es privado y requiere autorización de acceso.
 
-## Tecnologías
+## 2. Descripción
+
+Mecodex Cloud Automation permite consultar información de
+cartera directamente desde Mecodex ERP, identificar clientes
+con créditos vencidos, generar estados de cuenta personalizados
+en formato PDF, almacenarlos en Amazon S3 y enviarlos por
+correo electrónico.
+
+La solución distribuye las responsabilidades de presentación,
+procesamiento, almacenamiento y notificación entre diferentes
+componentes y servicios, utilizando una arquitectura híbrida
+basada en contenedores y funciones serverless.
+
+## 3. Objetivos
+
+### Objetivo general
+
+Diseñar, implementar y desplegar una solución de computación
+distribuida que permita automatizar, bajo demanda, la generación,
+el almacenamiento y el envío de estados de cuenta de Mecodex
+mediante servicios de AWS.
+
+### Objetivos específicos
+
+- Integrar la API REST de Mecodex para consultar información
+  actualizada de cartera.
+- Implementar operaciones distribuidas mediante AWS Lambda.
+- Generar documentos PDF personalizados.
+- Almacenar documentos y registros de procesamiento en Amazon S3.
+- Automatizar las notificaciones mediante Gmail SMTP.
+- Desarrollar una interfaz web contenerizada.
+- Desplegar la aplicación en Amazon EC2.
+- Validar la integración, integridad y funcionamiento de los
+  componentes mediante pruebas automatizadas.
+
+## 4. Funcionalidades implementadas
+
+- Consulta de indicadores de cartera.
+- Consulta dinámica de clientes en mora.
+- Búsqueda de clientes por nombre e identificación.
+- Filtrado según disponibilidad de correo electrónico.
+- Selección individual de clientes.
+- Generación de estados de cuenta PDF.
+- Generación y envío mediante una única operación.
+- Envío de documentos previamente generados.
+- Almacenamiento de PDF y registros JSON en Amazon S3.
+- Consulta de historial documental.
+- Filtrado de documentos por estado de notificación.
+- Visualización y descarga de archivos PDF.
+- Verificación de integridad mediante SHA-256.
+- Bloqueo secuencial de envíos duplicados.
+- Registro de errores y resultados de procesamiento.
+- Monitorización mediante Amazon CloudWatch.
+
+## 5. Arquitectura distribuida
+
+La arquitectura integra componentes de infraestructura como
+servicio (IaaS), procesamiento serverless y almacenamiento
+de objetos, junto con servicios externos.
+
+```mermaid
+flowchart TB
+    U["Usuario / Navegador web"]
+
+    subgraph AWS["AWS Cloud - us-east-1"]
+
+        subgraph EC2["Amazon EC2 - t3.micro"]
+            D["Docker v1.1.0"]
+            W["Flask + Gunicorn"]
+            D --- W
+        end
+
+        L["AWS Lambda<br/>Python 3.12"]
+        S["Amazon S3<br/>PDF, JSON y paquetes ZIP"]
+        C["Amazon CloudWatch<br/>Logs y métricas"]
+        I["AWS IAM<br/>LabRole"]
+
+        W -->|"Boto3 / Invoke"| L
+        W -->|"Consulta de documentos"| S
+        L -->|"Almacenamiento y recuperación"| S
+        L -->|"Registros de ejecución"| C
+
+        I -.-> W
+        I -.-> L
+    end
+
+    M["Mecodex ERP<br/>API REST + MySQL"]
+    G["Gmail SMTP<br/>STARTTLS"]
+
+    U -->|"HTTP - Puerto 5000"| D
+    L -->|"HTTPS / REST"| M
+    L -->|"SMTP - Puerto 587"| G
+```
+
+### Componentes de arquitectura
+
+| Componente | Responsabilidad |
+|---|---|
+| Amazon EC2 | Alojamiento de la aplicación web. |
+| Docker | Contenerización y portabilidad. |
+| Flask | Backend web y API REST. |
+| Gunicorn | Servidor WSGI. |
+| AWS Lambda | Procesamiento bajo demanda. |
+| Amazon S3 | Persistencia de PDF, JSON y paquetes de despliegue. |
+| AWS IAM | Identidad y permisos de acceso. |
+| Amazon CloudWatch | Registros y monitorización. |
+| Amazon VPC | Infraestructura de red de EC2. |
+| Mecodex API | Fuente de información de cartera. |
+| Gmail SMTP | Notificaciones por correo electrónico. |
+
+### Características de computación distribuida
+
+- Separación de responsabilidades entre componentes.
+- Comunicación remota mediante APIs.
+- Procesamiento bajo demanda mediante funciones serverless.
+- Persistencia independiente del ciclo de vida del contenedor.
+- Identificación única de documentos mediante UUID.
+- Trazabilidad de solicitudes mediante Request ID.
+- Integración de servicios distribuidos en diferentes entornos.
+- Gestión de errores de comunicación y procesamiento.
+
+## 6. Tecnologías
+
+### Backend
 
 - Python 3.12.
 - Flask.
-- Bootstrap.
-- ReportLab.
+- Jinja2.
+- Gunicorn.
 - Boto3.
+- Requests.
+- ReportLab.
+
+### Frontend
+
+- HTML.
+- CSS.
+- JavaScript.
+
+### Infraestructura y desarrollo
+
+- Amazon Web Services.
 - Docker.
+- Amazon Linux 2023.
 - Git y GitHub.
+- Pytest.
+- Visual Studio Code.
 
-## Instalación local
+## 7. Estructura del repositorio
 
-Crear el entorno virtual:
+```text
+mecodex-cloud-automation/
+├── docs/
+├── lambda/
+│   └── lambda_function.py
+├── scripts/
+│   ├── build_lambda.sh
+│   ├── check_lambda_environment.py
+│   ├── provision_lambda.py
+│   └── provision_s3.py
+├── services/
+│   ├── account_statement_service.py
+│   ├── document_service.py
+│   ├── email_service.py
+│   ├── lambda_service.py
+│   ├── mecodex_api.py
+│   ├── notification_service.py
+│   ├── pdf_service.py
+│   └── storage_service.py
+├── tests/
+├── web/
+│   ├── static/
+│   │   ├── css/
+│   │   └── js/
+│   ├── templates/
+│   └── app.py
+├── .dockerignore
+├── .env.example
+├── .env.web.example
+├── .gitignore
+├── Dockerfile
+├── Dockerfile.lambda
+├── pytest.ini
+├── requirements.txt
+├── requirements-lambda.txt
+└── README.md
+```
 
-    python3.12 -m venv .venv
+## 8. Integración con Mecodex
 
-Activar el entorno virtual:
+La aplicación consume la API REST de Mecodex mediante HTTPS
+y autenticación por token preconfigurado.
 
-    source .venv/bin/activate
+El procesamiento se restringe a la empresa autorizada para
+las pruebas académicas.
 
-Instalar las dependencias:
+El sistema recupera los clientes en mora y sus obligaciones,
+permitiendo generar documentos a partir de la información
+registrada en Mecodex.
 
-    python -m pip install -r requirements.txt
+Los destinatarios de correo electrónico se obtienen
+directamente de la ficha del cliente.
 
-Crear el archivo de configuración local:
+La variable `EMAIL_TEST_MODE=true` identifica las
+notificaciones como mensajes de prueba. No modifica ni
+redirige la dirección del destinatario.
 
-    cp .env.example .env
-
-## Contexto académico
-
-- Asignatura: Computación Distribuida.
-- Modalidad: desarrollo individual.
-- Disponibilidad: 24 horas de trabajo.
-- Entorno de nube: AWS Academy Learner Lab.
-
-## Estado del proyecto
-
-En desarrollo.
-
-La arquitectura corresponde a la solución propuesta.
-Las funcionalidades serán implementadas y validadas
-durante la ejecución del proyecto.
-
-
-
-## Delimitación temporal del alcance
-
-Para la primera versión del MVP se utilizará un JWT
-preconfigurado para consumir la API REST de Mecodex.
-
-No se implementarán mecanismos de inicio de sesión,
-administración de usuarios ni renovación automática
-de tokens.
-
-La aplicación web estará destinada exclusivamente
-a pruebas en un entorno de acceso restringido.
-
-Estas funcionalidades se aplazan para una futura
-versión del proyecto, priorizando la generación de
-estados de cuenta PDF, el almacenamiento en Amazon S3,
-el envío de correos electrónicos y la automatización
-mediante servicios de AWS.
-
-
-## Integración de estados de cuenta
-
-El componente `AccountStatementService` centraliza la orquestación de los servicios de consulta de cartera, generación de documentos PDF y almacenamiento en Amazon S3.
-
-### Funcionalidades implementadas
-
-- Consulta de información de cartera mediante la API REST de Mecodex.
-- Identificación de clientes y créditos en mora.
-- Generación individual de estados de cuenta en formato PDF.
-- Asignación de identificadores únicos mediante UUID.
-- Almacenamiento privado de documentos en Amazon S3.
-- Generación de registros JSON asociados al procesamiento.
-- Verificación de integridad de los documentos mediante SHA-256.
-- Identificación de disponibilidad de correo electrónico.
-
-### Resultados de las pruebas de integración
-
-La prueba integral permitió consultar 25 clientes en mora desde Mecodex y procesar cinco créditos correspondientes al cliente seleccionado, utilizando datos de prueba derivados de la estructura de la respuesta original.
-
-El documento generado tuvo un tamaño de 3.261 bytes y se verificó su almacenamiento, recuperación e integridad en Amazon S3. La prueba finalizó exitosamente en 1,74 segundos.
-
-### Consideraciones y limitaciones
-
-- El entorno AWS Academy Sandbox no garantiza la persistencia de recursos entre sesiones.
-- La infraestructura puede reconstruirse mediante el script `scripts/provision_s3.py`.
-- Las pruebas de almacenamiento utilizan información ficticia para proteger los datos personales y financieros de los clientes.
-- La generación de documentos es independiente de la disponibilidad de correo electrónico.
-- El manejo de fallos parciales y la autorización de acceso por tenant deberán fortalecerse antes de un despliegue en producción.
-- El envío de correos electrónicos y la automatización mediante AWS Lambda corresponden a etapas posteriores.
-
-
-## Integración de notificaciones por correo electrónico
-
-Mecodex Cloud Automation incorpora un mecanismo de notificación automatizada mediante Gmail SMTP, que permite enviar estados de cuenta previamente generados y almacenados en Amazon S3.
-
-### Componentes implementados
-
-- `EmailService`: construcción de mensajes, incorporación de documentos PDF adjuntos y envío mediante una conexión cifrada STARTTLS.
-- `NotificationService`: recuperación de documentos desde Amazon S3, verificación de integridad, control de estados de envío y actualización de registros JSON.
-
-### Controles de seguridad
-
-- Autenticación SMTP mediante contraseña de aplicación.
-- Configuración de credenciales mediante variables de entorno.
-- Redirección de destinatarios mediante modo seguro de pruebas.
-- Verificación de integridad de documentos mediante SHA-256.
-- Bloqueo de envíos duplicados en ejecuciones secuenciales.
-- Control de reintentos ante errores confirmados.
-- Bloqueo de reintentos cuando el resultado del envío es incierto.
-- Autorización explícita para ejecutar pruebas con envío real.
-
-### Resultados de integración
-
-Se validó exitosamente el flujo integral de generación, almacenamiento, recuperación y envío de un estado de cuenta PDF utilizando Amazon S3 y Gmail SMTP.
-
-La prueba generó un documento de 3.051 bytes, verificó su integridad, registró la aceptación del mensaje por el servidor SMTP y actualizó el registro JSON asociado con el estado ENVIADO.
-
-El procesamiento finalizó en 4,65 segundos y se comprobó el bloqueo de un segundo intento de envío.
-
-### Limitaciones
-
-El alcance académico contempla el envío controlado de documentos ficticios a destinatarios autorizados para pruebas.
-
-La autorización de destinatarios reales por tenant, el control de concurrencia entre procesos y la recuperación ante fallos parciales deberán fortalecerse antes de un despliegue en producción.
-
-El estado ENVIADO representa la aceptación del mensaje por el servidor SMTP y no constituye una confirmación de lectura o entrega definitiva.
-
-
-## Automatización mediante AWS Lambda
-
-Mecodex Cloud Automation incorpora una arquitectura serverless que permite ejecutar remotamente las operaciones de consulta de cartera, generación de estados de cuenta, almacenamiento de documentos y notificación mediante correo electrónico.
-
-### Arquitectura de ejecución distribuida
-
-La función AWS Lambda establece comunicación directa con la API remota de Mecodex mediante HTTPS y autenticación por token. Los documentos generados se almacenan en un bucket privado de Amazon S3 y las notificaciones se procesan mediante Gmail SMTP utilizando una conexión cifrada STARTTLS.
-
-### Operaciones disponibles
+## 9. Operaciones AWS Lambda
 
 | Operación | Descripción |
 |---|---|
-| `consultar_cartera` | Consulta y consolidación de indicadores de cartera desde Mecodex. |
-| `generar_estado_cuenta` | Generación del documento PDF y almacenamiento en Amazon S3. |
-| `enviar_estado_cuenta` | Recuperación, verificación y envío de un documento previamente generado. |
-| `generar_y_enviar` | Ejecución integral de generación, almacenamiento y envío mediante una única invocación. |
+| consultar_cartera | Consulta consolidada de indicadores. |
+| consultar_clientes_en_mora | Recuperación dinámica de clientes. |
+| generar_estado_cuenta | Generación y almacenamiento de PDF. |
+| enviar_estado_cuenta | Envío de un documento existente. |
+| generar_y_enviar | Generación, almacenamiento y envío integral. |
 
-### Configuración de AWS Lambda
+### Configuración de Lambda
 
-- Nombre: `mecodex-generate-account-statement`.
-- Runtime: Python 3.12.
-- Arquitectura: x86_64.
-- Memoria asignada: 512 MB.
-- Timeout: 60 segundos.
-- Región: us-east-1.
-- Manejador: `lambda_function.lambda_handler`.
-- Rol de ejecución: LabRole.
-- Tipo de despliegue: paquete ZIP.
-- Tipo de invocación: síncrona mediante Boto3.
+| Parámetro | Valor |
+|---|---|
+| Nombre | mecodex-generate-account-statement |
+| Runtime | Python 3.12 |
+| Arquitectura | x86_64 |
+| Memoria | 512 MB |
+| Timeout | 60 segundos |
+| Región | us-east-1 |
+| Rol IAM | LabRole |
+| Handler | lambda_function.lambda_handler |
+| Despliegue | Paquete ZIP mediante S3 |
+| Invocación | Síncrona mediante Boto3 |
 
-### Empaquetado de dependencias
+## 10. Almacenamiento en Amazon S3
 
-Se utiliza Docker y la imagen oficial de AWS Lambda para Python 3.12, garantizando la compatibilidad de las dependencias con el entorno Linux de ejecución.
+El bucket se identifica mediante un prefijo configurable
+y el identificador de la cuenta AWS.
 
-Archivos asociados:
-
-- `Dockerfile.lambda`: definición del entorno de construcción.
-- `requirements-lambda.txt`: dependencias requeridas por Lambda.
-- `scripts/build_lambda.sh`: construcción, validación y empaquetado automatizado.
-
-Para generar el paquete de despliegue:
-
-```bash
-chmod +x scripts/build_lambda.sh
-./scripts/build_lambda.sh
+```text
+mecodex-cloud-automation-dev-{account_id}/
+├── deployments/
+│   └── {sha256}/
+│       └── mecodex-lambda.zip
+├── records/
+│   └── {empresa}/{cliente}/{YYYY}/{MM}/{DD}/
+│       └── {uuid}.json
+├── statements/
+│   └── {empresa}/{cliente}/{YYYY}/{MM}/{DD}/
+│       └── {uuid}.pdf
+└── tests/
 ```
 
-El paquete se genera en `dist/mecodex-lambda.zip`.
+### Controles implementados
 
-### Aprovisionamiento de infraestructura
+- Bloqueo de acceso público al bucket.
+- Cifrado del lado del servidor SSE-S3.
+- Acceso mediante credenciales y roles IAM.
+- Identificación documental mediante UUID.
+- Verificación de integridad SHA-256.
+- Registros JSON asociados a cada documento.
 
-El proyecto incorpora scripts para automatizar el aprovisionamiento y la configuración de los recursos AWS:
+El historial documental permanece disponible
+independientemente del ciclo de vida del contenedor,
+mientras se conserve la infraestructura de AWS.
+
+## 11. API REST de la aplicación web
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| GET | `/` | Dashboard principal. |
+| GET | `/health` | Disponibilidad de la aplicación. |
+| GET | `/api/cartera` | Indicadores de cartera. |
+| GET | `/api/clientes/en-mora` | Clientes en mora. |
+| POST | `/api/estados-cuenta/generar` | Generación de PDF. |
+| POST | `/api/estados-cuenta/generar-y-enviar` | Procesamiento integral. |
+| POST | `/api/estados-cuenta/enviar` | Envío de documento existente. |
+| GET | `/api/documentos` | Historial documental. |
+| GET | `/api/documentos/<documento_id>` | Detalle documental. |
+| GET | `/api/documentos/<documento_id>/pdf` | Visualización y descarga. |
+
+## 12. Instalación local
+
+Requisitos:
+
+- Python 3.12.
+- Docker.
+- Git.
+- Cuenta AWS con permisos correspondientes.
+- Token autorizado de Mecodex.
+- Credenciales SMTP autorizadas.
+
+Clonar el repositorio:
+
+```bash
+git clone https://github.com/rooseveltfabian/mecodex-cloud-automation.git
+
+cd mecodex-cloud-automation
+```
+
+Crear y activar el entorno virtual:
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+```
+
+Instalar dependencias:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Crear los archivos de configuración:
+
+```bash
+cp .env.example .env
+cp .env.web.example .env.web
+```
+
+Configurar las credenciales y variables requeridas.
+
+Los archivos de entorno con valores reales no deben
+incorporarse al repositorio.
+
+## 13. Aprovisionamiento de AWS
+
+Verificar las credenciales, la región y el rol de ejecución:
 
 ```bash
 python scripts/check_lambda_environment.py
+```
+
+Crear y configurar el bucket:
+
+```bash
 python scripts/provision_s3.py
+```
+
+Construir el paquete de Lambda:
+
+```bash
+bash scripts/build_lambda.sh
+```
+
+El paquete se genera en:
+
+```text
+dist/mecodex-lambda.zip
+```
+
+Desplegar AWS Lambda:
+
+```bash
 python scripts/provision_lambda.py
 ```
 
-El aprovisionamiento de Lambda incluye la validación del paquete ZIP, la disponibilidad del bucket, el rol de ejecución, las variables de entorno y la integridad SHA-256 del código desplegado.
+El mecanismo de aprovisionamiento realiza:
 
-El script detecta funciones existentes y actualiza el código o la configuración únicamente cuando se identifican cambios.
+1. Validación del contenido del paquete ZIP.
+2. Verificación de la cuenta y del rol IAM.
+3. Validación de disponibilidad del bucket.
+4. Cálculo del hash SHA-256.
+5. Carga multipart del paquete en Amazon S3.
+6. Verificación de integridad del objeto almacenado.
+7. Creación o actualización de AWS Lambda.
+8. Actualización de variables de entorno.
+9. Verificación del estado y configuración final.
+10. Comparación del hash del código desplegado.
 
 ### Restricciones de AWS Academy
 
-Durante el despliegue se identificó que el usuario programático awsstudent no cuenta con autorización iam:PassRole sobre LabRole.
+El usuario programático del laboratorio puede presentar
+restricciones sobre la operación `iam:PassRole`.
 
-Como alternativa autorizada, la función Lambda se creó inicialmente desde la consola de AWS Academy. Posteriormente, se utilizó Boto3 para desplegar el código y actualizar automáticamente su configuración.
+Cuando esto ocurre, la función Lambda puede crearse
+inicialmente desde la consola autorizada de AWS Academy,
+utilizando LabRole.
 
-La infraestructura del entorno académico es temporal. Por esta razón, los scripts de aprovisionamiento permiten reconstruir los recursos cuando se inicia una nueva sesión o se asigna una cuenta diferente.
+Posteriormente, los scripts permiten actualizar el código
+y la configuración mediante Boto3.
 
-### Cliente de invocación
-
-El componente `services/lambda_service.py` permite invocar remotamente las operaciones disponibles mediante Boto3, gestionar errores de comunicación y recuperar las respuestas y los registros de ejecución.
-
-### Resultados de rendimiento
-
-Las pruebas funcionales realizadas directamente sobre AWS Lambda permitieron obtener las siguientes mediciones:
-
-| Operación | Duración | Memoria máxima utilizada |
-|---|---:|---:|
-| Consultar cartera | 311,80 ms | 88 MB |
-| Generar estado de cuenta | 858,75 ms | 104 MB |
-| Enviar estado de cuenta | 2.319,13 ms | 130 MB |
-| Generar y enviar | 2.349,03 ms | 118 MB |
-
-Las mediciones corresponden a ejecuciones individuales y no representan pruebas de rendimiento bajo carga.
-
-### Pruebas de regresión
-
-El 24 de diciembre de 2026 se ejecutó la suite completa de pruebas:
-
-```bash
-RUN_EMAIL_SEND_TEST=false python -m pytest tests/ -v -s
-```
-
-Resultados:
-
-- 47 pruebas recopiladas.
-- 43 pruebas exitosas.
-- 4 pruebas omitidas intencionalmente.
-- 0 pruebas fallidas.
-- Tiempo total: 38,30 segundos.
-
-Las pruebas omitidas corresponden a envíos reales de correo electrónico, los cuales requieren autorización explícita y fueron validados individualmente.
-
-### Seguridad y limitaciones
-
-- Almacenamiento privado en Amazon S3 con cifrado SSE-S3.
-- Verificación de integridad de documentos mediante SHA-256.
-- Comunicación HTTPS con la API de Mecodex.
-- Comunicación SMTP cifrada mediante STARTTLS.
-- Uso del rol IAM de ejecución para acceder a los servicios AWS.
-- Exclusión de credenciales y archivos sensibles del repositorio y del paquete ZIP.
-- Generación y almacenamiento de documentos ficticios en el entorno académico.
-- Envío exclusivo a destinatarios autorizados para pruebas.
-- Control de duplicados en ejecuciones secuenciales.
-- Recuperación de referencias de documentos ante fallos parciales de notificación.
-
-Para un despliegue en producción será necesario fortalecer la gestión de secretos, la autorización por tenant, el control de concurrencia, la idempotencia de las operaciones de negocio y la recuperación ante fallos parciales.
-
-## Aplicación web Mecodex Cloud Automation
-
-El proyecto incorpora una aplicación web desarrollada con Flask, Jinja2, HTML, CSS y JavaScript, que permite interactuar con los servicios distribuidos implementados en AWS.
-
-### Funcionalidades
-
-- Consulta de indicadores de cartera mediante AWS Lambda.
-- Generación remota de estados de cuenta en formato PDF.
-- Generación y envío de documentos mediante una única invocación.
-- Consulta del historial de documentos almacenados en Amazon S3.
-- Filtrado de documentos por estado de notificación.
-- Visualización y descarga de archivos PDF.
-- Consulta de información detallada de cada documento.
-- Envío de documentos previamente generados.
-- Actualización automática del historial después del procesamiento.
-- Manejo de errores de comunicación, procesamiento y almacenamiento.
-- Validación de integridad documental mediante SHA-256.
+## 14. Ejecución de la aplicación web
 
 ### Ejecución local
 
-Desde la raíz del repositorio, con las dependencias instaladas y las credenciales de AWS configuradas:
+Con las dependencias instaladas y las credenciales AWS
+configuradas:
 
 ```bash
 python -m web.app
 ```
 
-La aplicación estará disponible en:
+URL:
 
-http://127.0.0.1:5000/
+http://127.0.0.1:5000
 
-### API REST
+### Ejecución mediante Docker
 
-| Método | Endpoint | Descripción |
-|---|---|---|
-| GET | `/` | Dashboard principal. |
-| GET | `/health` | Comprobación de disponibilidad de Flask. |
-| GET | `/api/cartera` | Consulta remota de indicadores de cartera. |
-| POST | `/api/estados-cuenta/generar` | Generación de estado de cuenta. |
-| POST | `/api/estados-cuenta/generar-y-enviar` | Procesamiento integral de generación y envío. |
-| POST | `/api/estados-cuenta/enviar` | Envío de un documento existente. |
-| GET | `/api/documentos` | Consulta del historial documental. |
-| GET | `/api/documentos/<documento_id>` | Consulta individual del documento. |
-| GET | `/api/documentos/<documento_id>/pdf` | Visualización y descarga de PDF. |
-
-### Contenerización mediante Docker
-
-La aplicación web se ejecuta dentro de un contenedor Docker basado en Python 3.12, utilizando Gunicorn como servidor WSGI.
-
-Características de la imagen:
-
-- Imagen: `mecodex-cloud-automation:1.0.0`.
-- Imagen base: `python:3.12-slim`.
-- Servidor WSGI: Gunicorn.
-- Usuario de ejecución sin privilegios de administrador.
-- Puerto interno: 5000.
-- Puerto externo: 5001.
-- Publicación restringida a la interfaz local.
-- Health check automatizado.
-- Credenciales suministradas durante la ejecución.
-- Envíos de correo deshabilitados por defecto.
-
-### Configuración del entorno Docker
-
-Crear el archivo de configuración a partir de la plantilla:
+Construir la imagen:
 
 ```bash
-cp .env.web.example .env.web
+docker build -t mecodex-cloud-automation:1.1.0 .
 ```
 
-Configurar las credenciales temporales de AWS Academy y verificar la región, el nombre de la función Lambda y el prefijo del bucket S3.
-
-El archivo `.env.web` contiene información sensible y no debe incluirse en el repositorio.
-
-### Construcción de la imagen
-
-```bash
-docker build -t mecodex-cloud-automation:1.0.0 .
-```
-
-### Ejecución del contenedor
+Ejecutar el contenedor:
 
 ```bash
 docker run -d \
-    --name mecodex-web \
-    --env-file .env.web \
-    -p 127.0.0.1:5001:5000 \
-    mecodex-cloud-automation:1.0.0
+  --name mecodex-web \
+  --env-file .env.web \
+  -p 127.0.0.1:5001:5000 \
+  mecodex-cloud-automation:1.1.0
 ```
 
-Acceder a la aplicación mediante:
+URL:
 
-http://127.0.0.1:5001/
+http://127.0.0.1:5001
 
-### Verificación del contenedor
+Verificar disponibilidad:
 
 ```bash
 docker ps
-docker logs mecodex-web
+docker logs --tail 50 mecodex-web
 curl http://127.0.0.1:5001/health
 ```
 
-### Administración del contenedor
+## 15. Despliegue en Amazon EC2
 
-```bash
-docker stop mecodex-web
-docker start mecodex-web
-docker restart mecodex-web
-docker rm -f mecodex-web
+La aplicación web fue desplegada en una instancia EC2
+utilizando Docker y Gunicorn.
+
+### Infraestructura implementada
+
+| Parámetro | Valor |
+|---|---|
+| Instancia | mecodex-cloud-web |
+| Tipo | t3.micro |
+| Sistema operativo | Amazon Linux 2023 |
+| Arquitectura | Linux/amd64 |
+| Región | us-east-1 |
+| Zona de disponibilidad | us-east-1c |
+| Rol IAM | LabRole |
+| Imagen Docker | mecodex-cloud-automation:1.1.0 |
+| Puerto de aplicación | 5000 |
+| Tamaño de imagen en EC2 | 201 MB |
+
+### Configuración del entorno EC2
+
+Ejemplo de archivo `.env.ec2`:
+
+```dotenv
+APP_NAME=Mecodex Cloud Automation
+APP_ENV=development
+APP_TIMEZONE=America/Bogota
+
+AWS_REGION=us-east-1
+AWS_DEFAULT_REGION=us-east-1
+AWS_S3_BUCKET_PREFIX=mecodex-cloud-automation-dev
+
+LAMBDA_FUNCTION_NAME=mecodex-generate-account-statement
+LAMBDA_TIMEOUT=60
+
+WEB_ENABLE_EMAIL_SEND=false
+WEB_ALLOWED_ORIGINS=http://127.0.0.1:5000,http://localhost:5000
 ```
 
-Los documentos permanecen almacenados en Amazon S3 independientemente del ciclo de vida del contenedor, mientras se conserve la infraestructura AWS correspondiente.
+EC2 utiliza las credenciales temporales proporcionadas
+por su rol IAM. No requiere credenciales estáticas de AWS
+dentro del contenedor.
 
-Cuando las credenciales temporales de AWS Academy expiren, será necesario actualizar `.env.web` y recrear el contenedor.
+### Ejecución del contenedor
 
-### Resultados de la contenerización
+Configuración restringida recomendada:
 
-La imagen Docker fue construida y ejecutada exitosamente sobre una arquitectura ARM64.
+```bash
+docker run -d \
+  --name mecodex-web \
+  --restart unless-stopped \
+  --env-file .env.ec2 \
+  -p 127.0.0.1:5000:5000 \
+  mecodex-cloud-automation:1.1.0
+```
 
-Durante las pruebas realizadas se obtuvieron los siguientes resultados:
+Para la presentación académica se utilizó temporalmente
+una publicación en la interfaz pública de EC2, habilitando
+el puerto TCP 5000 en el grupo de seguridad.
+
+La aplicación pública permite realizar operaciones sobre
+la empresa de pruebas sin autenticación propia.
+
+Esta configuración es exclusiva del entorno demostrativo
+y no debe utilizarse con datos de producción.
+
+### Verificación
+
+```bash
+hostname
+docker ps
+docker images mecodex-cloud-automation
+curl http://127.0.0.1:5000/health
+```
+
+Respuesta esperada:
+
+```json
+{
+  "estado": "OPERATIVO",
+  "servicio": "Mecodex Cloud Automation",
+  "status": true
+}
+```
+
+## 16. Pruebas automatizadas
+
+Las pruebas incluyen escenarios unitarios, de integración,
+almacenamiento, notificación, invocación remota y
+funcionamiento de la aplicación web.
+
+### Regresión del 26 de diciembre de 2026
+
+```bash
+RUN_EMAIL_SEND_TEST=false python -m pytest -q --tb=short
+```
 
 | Indicador | Resultado |
-|---|---|
-| Versión Python | 3.12.16 |
-| Arquitectura | aarch64 |
-| Tamaño de imagen | 340 MB |
-| Tiempo de construcción inicial | 22,4 segundos |
-| Tiempo de reconstrucción con caché | 0,6 segundos |
-| Health check | Exitoso |
-| Conexión AWS mediante STS | Exitosa |
-| Invocación remota de Lambda | Exitosa |
-| Recuperación de documentos desde S3 | Exitosa |
+|---|---:|
+| Pruebas recopiladas | 111 |
+| Pruebas exitosas | 107 |
+| Pruebas omitidas | 4 |
+| Pruebas fallidas | 0 |
+| Tiempo de ejecución | 50,43 segundos |
+| Éxito sobre pruebas ejecutadas | 100% |
 
-### Pruebas finales de regresión
+Este resultado corresponde a la regresión realizada
+antes de incorporar la nueva prueba remota de consulta
+de clientes.
 
-El 24 de diciembre de 2026 se ejecutó la suite completa de pruebas automatizadas:
+### Pruebas remotas de AWS Lambda
 
 ```bash
-RUN_EMAIL_SEND_TEST=false python -m pytest tests/ -v -s
+RUN_EMAIL_SEND_TEST=false python -m pytest \
+  tests/test_lambda_service.py -v -s --tb=short
 ```
 
-Resultados obtenidos:
+Resultado obtenido:
 
-- 103 casos de prueba recopilados.
-- 99 pruebas exitosas.
-- 4 pruebas omitidas intencionalmente.
-- 0 pruebas fallidas.
-- Tiempo total de ejecución: 35,79 segundos.
-- Tasa de éxito de las pruebas ejecutadas: 100%.
+- 3 pruebas exitosas.
+- 2 pruebas omitidas intencionalmente.
+- Tiempo de ejecución: 6,57 segundos.
 
-Las pruebas omitidas corresponden a operaciones de envío real de correo electrónico que requieren autorización explícita y fueron validadas individualmente durante el desarrollo.
+### Pruebas con envío real
 
-### Seguridad y limitaciones del alcance académico
+Ejecutar únicamente después de verificar que los
+destinatarios registrados están autorizados:
 
-La aplicación utiliza información real para la consulta consolidada de cartera, pero la generación y el envío de documentos se restringen al cliente ficticio `DEMO-LAMBDA`.
+```bash
+RUN_EMAIL_SEND_TEST=true python -m pytest \
+  tests/test_lambda_service.py \
+  -k "enviar" \
+  -v -s --tb=short
+```
 
-Los envíos se realizan exclusivamente al destinatario autorizado mediante el modo seguro de pruebas.
+Resultado obtenido:
 
-Los registros documentales de demostración incluyen resultados de pruebas con SMTP real y simulado.
+- 2 pruebas exitosas.
+- 3 pruebas deseleccionadas.
+- Tiempo de ejecución: 11,79 segundos.
 
-La aplicación web no incorpora autenticación propia, por lo que su ejecución está limitada al entorno local.
+Las cinco operaciones de Lambda fueron validadas
+exitosamente en las dos ejecuciones complementarias.
 
-Para una futura implementación en producción será necesario incorporar autenticación y autorización por tenant, gestión centralizada de secretos, control de concurrencia, idempotencia de operaciones de negocio, paginación documental y una estrategia de infraestructura permanente.
+## 17. Resultados de rendimiento
+
+Mediciones obtenidas directamente de los registros
+de ejecución de AWS Lambda.
+
+| Operación | Duración | Memoria máxima |
+|---|---:|---:|
+| Consultar cartera | 315,69 ms | 89 MB |
+| Consultar clientes | 235,52 ms | 108 MB |
+| Generar PDF | 1.366,59 ms | 108 MB |
+| Enviar correo | 2.298,72 ms | 132 MB |
+| Generar y enviar | 2.524,72 ms | 146 MB |
+
+El consumo máximo observado fue de 146 MB, equivalente
+al 28,5% de la memoria asignada a Lambda.
+
+Las mediciones corresponden a ejecuciones individuales,
+no a pruebas de rendimiento bajo carga.
+
+## 18. Resultados funcionales
+
+Durante la validación del 26 de diciembre de 2026 se
+obtuvieron los siguientes resultados:
+
+| Indicador | Resultado |
+|---|---:|
+| Clientes con saldo | 20 |
+| Clientes en mora | 20 |
+| Créditos en mora | 166 |
+| Clientes con correo registrado | 3 |
+| Clientes sin correo registrado | 17 |
+| Documentos recuperados del historial | 27 |
+| Registros con estado ENVIADO | 13 |
+| Documentos pendientes de envío | 6 |
+
+El historial incluye documentos generados durante
+pruebas reales y simuladas.
+
+El estado ENVIADO representa la aceptación del mensaje
+por el servidor SMTP. Adicionalmente, se verificó
+la recepción efectiva de una notificación con su
+archivo PDF adjunto en Gmail.
+
+## 19. Seguridad y limitaciones
+
+### Controles implementados
+
+- HTTPS para la comunicación con Mecodex.
+- STARTTLS para el envío mediante Gmail SMTP.
+- Restricción de procesamiento a la empresa de pruebas.
+- Almacenamiento privado en Amazon S3.
+- Cifrado SSE-S3.
+- Verificación de integridad SHA-256.
+- Uso de roles IAM.
+- Exclusión de credenciales del repositorio.
+- Validación del origen de solicitudes de procesamiento.
+- Identificación de mensajes académicos.
+- Bloqueo secuencial de envíos duplicados.
+- Control de reintentos ante errores confirmados.
+
+### Limitaciones del prototipo
+
+- Disponibilidad temporal de AWS Academy Learner Lab.
+- Dirección IP pública no permanente.
+- Acceso web demostrativo mediante HTTP.
+- Ausencia de autenticación propia en la interfaz web.
+- Ausencia de control de concurrencia distribuida.
+- Ausencia de limitación de frecuencia de solicitudes.
+- Uso de un token preconfigurado de Mecodex.
+- Historial con registros reales y simulados.
+- Procesamiento bajo demanda, sin programación periódica.
+- Ausencia de pruebas de carga y alta disponibilidad.
+
+El bloqueo de acceso público al bucket S3 no implica
+que los documentos estén protegidos frente a usuarios
+de la aplicación web pública.
+
+La validación del origen de solicitudes tampoco
+constituye un mecanismo de autenticación.
+
+Se utilizan datos de una empresa de pruebas. La
+exposición pública debe limitarse al periodo de
+evaluación académica.
+
+## 20. Trabajo futuro
+
+- Autenticación y autorización por usuario y tenant.
+- Implementación de HTTPS en la aplicación web.
+- Gestión centralizada de secretos.
+- Control de concurrencia mediante escrituras condicionales.
+- Idempotencia de operaciones distribuidas.
+- Limitación de frecuencia de solicitudes.
+- Automatización periódica mediante Amazon EventBridge.
+- Paginación del historial documental.
+- Separación de registros de pruebas y producción.
+- Integración con Amazon SES.
+- Infraestructura permanente y alta disponibilidad.
+
+## 21. Conclusiones
+
+Mecodex Cloud Automation demuestra la implementación
+de una arquitectura distribuida mediante la integración
+de Amazon EC2, AWS Lambda, Amazon S3, IAM y CloudWatch.
+
+La solución permite ejecutar operaciones de consulta,
+generación de documentos, almacenamiento y notificación
+utilizando componentes independientes que se comunican
+mediante servicios remotos.
+
+Las pruebas realizadas validaron la integración
+funcional, la persistencia documental, la integridad
+de los archivos y el funcionamiento de la aplicación
+web desplegada en AWS.
+
+El proyecto constituye un MVP funcional orientado
+a demostrar los fundamentos de computación distribuida
+en un entorno académico.

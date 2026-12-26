@@ -129,17 +129,31 @@ class AccountStatementService:
             pdf_content,
         )
 
+
+        correo_cliente = (
+            cliente.get("correo") or ""
+        ).strip()
+
+        correo_hash = (
+            hashlib.sha256(
+                correo_cliente.encode("utf-8")
+            ).hexdigest()
+            if correo_cliente
+            else None
+        )
+
         # 6. Construir registro de procesamiento
 
         registro = {
             "documento_id": documento_id,
             "id_cliente": str(id_cliente),
+            "nombre_cliente": cliente.get("nombre"),
+            "nombre_empresa": empresa.get("nombre"),
             "fecha_corte": fecha_hora,
             "fecha_generacion": fecha_generacion.isoformat(),
             "en_mora": cliente["en_mora"],
-            "correo_disponible": bool(
-                (cliente.get("correo") or "").strip()
-            ),
+            "correo_disponible": bool(correo_cliente),
+            "correo_sha256": correo_hash,
             "total_deuda": cliente.get("total_deuda"),
             "total_mora": cliente.get("total_mora"),
             "pdf": {

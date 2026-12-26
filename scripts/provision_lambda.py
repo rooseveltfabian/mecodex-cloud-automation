@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 
 import boto3
+from boto3.s3.transfer import TransferConfig
+from botocore.config import Config
 
 from dotenv import load_dotenv
 from botocore.exceptions import ClientError
@@ -90,11 +92,8 @@ def obtener_variables_lambda():
             "SMTP_TIMEOUT", "30"
         ),
 
-        # Seguridad de pruebas
+        # Identificación del entorno académico
         "EMAIL_TEST_MODE": "true",
-        "TEST_RECIPIENT": obtener_variable(
-            "TEST_RECIPIENT"
-        ),
     }
 
     if not variables["MECODEX_API_URL"].startswith(
@@ -117,11 +116,6 @@ def validar_paquete():
 
     contenido = ZIP_FILE.read_bytes()
 
-    if len(contenido) > 50 * 1024 * 1024:
-        raise RuntimeError(
-            "El paquete supera el límite "
-            "de carga directa."
-        )
 
     with zipfile.ZipFile(ZIP_FILE) as archivo:
 
@@ -187,6 +181,83 @@ def validar_paquete():
     ).decode("ascii")
 
     return contenido, hash_base64
+
+
+
+def cargar_paquete_s3(
+    s3,
+    bucket,
+    cuenta,
+    contenido_zip,
+):
+
+    hash_hex = hashlib.sha256(
+        contenido_zip
+    ).hexdigest()
+
+    s3_key = (
+        f"deployments/{hash_hex}/"
+        "mecodex-lambda.zip"
+    )
+
+    print("\n=== CARGA DEL PAQUETE EN S3 ===")
+
+    print(f"Bucket: {bucket}")
+    print(f"Objeto: {s3_key}")
+
+    transfer_config = TransferConfig(
+        multipart_threshold=5 * 1024 * 1024,
+        multipart_chunksize=5 * 1024 * 1024,
+        max_concurrency=1,
+        use_threads=False,
+    )
+
+    s3.upload_file(
+        str(ZIP_FILE),
+        bucket,
+        s3_key,
+        ExtraArgs={
+            "ServerSideEncryption": "AES256",
+            "ExpectedBucketOwner": cuenta,
+            "ContentType": "application/zip",
+        },
+        Config=transfer_config,
+    )
+
+    objeto = s3.get_object(
+        Bucket=bucket,
+        Key=s3_key,
+        ExpectedBucketOwner=cuenta,
+    )
+
+    cuerpo = objeto["Body"]
+
+    try:
+        contenido_remoto = cuerpo.read()
+    finally:
+        cuerpo.close()
+
+    if len(contenido_remoto) != len(contenido_zip):
+        raise RuntimeError(
+            "El tamaño del ZIP almacenado no coincide."
+        )
+
+    hash_remoto = hashlib.sha256(
+        contenido_remoto
+    ).hexdigest()
+
+    if hash_remoto != hash_hex:
+        raise RuntimeError(
+            "La integridad del ZIP en S3 no coincide."
+        )
+
+    print("Paquete almacenado correctamente.")
+    print(f"SHA-256: {hash_hex}")
+    print("Integridad del paquete en S3 verificada.")
+
+    return s3_key
+
+
 
 
 def esperar_funcion(
@@ -267,7 +338,18 @@ def main():
 
     sts = session.client("sts")
     iam = session.client("iam")
-    s3 = session.client("s3")
+    s3 = session.client(
+        "s3",
+        config=Config(
+            connect_timeout=15,
+            read_timeout=120,
+            retries={
+                "mode": "standard",
+                "total_max_attempts": 5,
+            },
+        ),
+    )
+
     client = session.client("lambda")
 
     identidad = sts.get_caller_identity()
@@ -352,12 +434,20 @@ def main():
 
         print("\nCreando función Lambda...")
 
+        s3_key = cargar_paquete_s3(
+            s3,
+            bucket,
+            cuenta,
+            contenido_zip,
+        )
+
         client.create_function(
             FunctionName=nombre,
             PackageType="Zip",
             Architectures=[arquitectura],
             Code={
-                "ZipFile": contenido_zip
+                "S3Bucket": bucket,
+                "S3Key": s3_key,
             },
             Description=(
                 "Automatización de estados de cuenta "
@@ -397,6 +487,7 @@ def main():
             )
         )
 
+
         # Actualizar código únicamente si cambió
 
         if (
@@ -408,10 +499,19 @@ def main():
 
             print("Actualizando código de Lambda...")
 
+            s3_key = cargar_paquete_s3(
+                s3,
+                bucket,
+                cuenta,
+                contenido_zip,
+            )
+
             client.update_function_code(
                 FunctionName=nombre,
-                ZipFile=contenido_zip,
+                S3Bucket=bucket,
+                S3Key=s3_key,
                 Architectures=[arquitectura],
+                RevisionId=configuracion["RevisionId"],
                 Publish=False,
             )
 
@@ -424,6 +524,7 @@ def main():
         else:
 
             print("El código no presenta cambios.")
+
 
         # Actualizar configuración únicamente si cambió
 
@@ -512,7 +613,8 @@ def main():
 
     print("Integridad SHA-256 verificada.")
     print("Variables de entorno verificadas.")
-    print("Modo seguro de pruebas: ACTIVADO.")
+    print("Modo académico: ACTIVADO.")
+    print("Destinatarios obtenidos desde Mecodex.")
 
     print(
         "\nAprovisionamiento de Lambda "

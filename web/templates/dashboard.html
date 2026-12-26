@@ -153,6 +153,90 @@
         </section>
 
 
+
+        <section class="panel">
+
+            <div class="section-header">
+
+                <div>
+                    <h3>Clientes en mora</h3>
+
+                    <p class="subtitle">
+                        Clientes consultados directamente desde Mecodex
+                    </p>
+                </div>
+
+                <button
+                    id="btn-consultar-clientes"
+                    class="button"
+                    type="button"
+                >
+                    Consultar clientes
+                </button>
+
+            </div>
+
+            <div class="history-filters">
+
+                <label for="buscar-cliente">
+                    Buscar cliente
+                </label>
+
+                <input
+                    id="buscar-cliente"
+                    type="search"
+                    placeholder="Nombre, identificación o ID"
+                    autocomplete="off"
+                >
+
+                <label for="filtro-correo-cliente">
+                    Correo electrónico
+                </label>
+
+                <select id="filtro-correo-cliente">
+                    <option value="TODOS">Todos</option>
+                    <option value="CON_CORREO">Con correo</option>
+                    <option value="SIN_CORREO">Sin correo</option>
+                </select>
+
+            </div>
+
+            <div
+                id="mensaje-clientes"
+                class="message"
+                role="status"
+                aria-live="polite"
+            >
+                Consulte los clientes para iniciar.
+            </div>
+
+            <div class="table-container">
+
+                <table class="history-table">
+
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Cliente</th>
+                            <th>Saldo total</th>
+                            <th>Saldo en mora</th>
+                            <th>Créditos en mora</th>
+                            <th>Correo</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="clientes-body">
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+
+
         <section class="panel">
 
             <h3>Procesamiento de estados de cuenta</h3>
@@ -161,32 +245,73 @@
                 Generación y notificación mediante AWS Lambda
             </p>
 
-            <div class="demo-client">
+
+            <div
+                id="cliente-seleccionado"
+                class="demo-client"
+                hidden
+            >
 
                 <div>
-                    <strong>Cliente de demostración</strong>
 
-                    <p>DEMO-LAMBDA</p>
+                    <strong id="cliente-nombre">
+                        —
+                    </strong>
+
+                    <p>
+                        ID:
+                        <span id="cliente-id">—</span>
+                    </p>
+
+                    <p>
+                        Saldo total:
+                        <strong id="cliente-saldo">—</strong>
+                    </p>
+
+                    <p>
+                        Saldo en mora:
+                        <strong id="cliente-mora">—</strong>
+                    </p>
+
+                    <p>
+                        Créditos en mora:
+                        <strong id="cliente-creditos">—</strong>
+                    </p>
+
                 </div>
 
-                <span class="demo-label">
-                    Modo de pruebas
+                <span
+                    id="cliente-correo"
+                    class="demo-label"
+                >
+                    —
                 </span>
 
             </div>
 
             <p class="subtitle">
-                Los documentos se generan con información ficticia.
-                Los correos se envían exclusivamente al
-                destinatario autorizado.
+                Los estados de cuenta se generan con información
+                obtenida directamente desde Mecodex.
+                Los correos se envían al destinatario registrado
+                en la ficha del cliente.
             </p>
 
-            <div class="action-buttons">
+            <p id="sin-cliente-seleccionado" class="subtitle">
+                Seleccione un cliente del listado para continuar.
+            </p>
+
+
+            <div
+                class="action-buttons"
+                id="acciones-procesamiento"
+                data-email-enabled="{{ 'true' if email_enabled else 'false' }}"
+            >
 
                 <button
                     id="btn-generar"
                     class="button"
                     type="button"
+                    disabled
                 >
                     Generar estado de cuenta
                 </button>
@@ -195,11 +320,13 @@
                     id="btn-generar-enviar"
                     class="button button-secondary"
                     type="button"
+                    disabled
                 >
                     Generar y enviar por correo
                 </button>
 
             </div>
+
 
             <div
                 id="mensaje-procesamiento"

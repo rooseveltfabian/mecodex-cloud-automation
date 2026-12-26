@@ -181,6 +181,62 @@ const panelResultado = document.getElementById(
 );
 
 
+
+let clientesMora = [];
+let clienteSeleccionado = null;
+let procesamientoEnCurso = false;
+
+const botonConsultarClientes =
+    document.getElementById(
+        "btn-consultar-clientes"
+    );
+
+const clientesBody =
+    document.getElementById("clientes-body");
+
+const buscarCliente =
+    document.getElementById("buscar-cliente");
+
+const filtroCorreoCliente =
+    document.getElementById(
+        "filtro-correo-cliente"
+    );
+
+const mensajeClientes =
+    document.getElementById("mensaje-clientes");
+
+const emailHabilitado =
+    document.getElementById(
+        "acciones-procesamiento"
+    ).dataset.emailEnabled === "true";
+
+const formatoMoneda = new Intl.NumberFormat(
+    "es-CO",
+    {
+        style: "currency",
+        currency: "COP",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    }
+);
+
+function formatearMoneda(valor) {
+
+    if (valor === null || valor === undefined) {
+        return "—";
+    }
+
+    const numero = Number(valor);
+
+    return Number.isFinite(numero)
+        ? formatoMoneda.format(numero)
+        : "—";
+
+}
+
+
+
+
 function mostrarMensajeProcesamiento(
     texto,
     tipo = ""
@@ -224,6 +280,8 @@ function mostrarResultadoProcesamiento(data) {
 
     asignarResultado(
         "resultado-cliente",
+        documento.nombre_cliente ||
+        generacion.nombre_cliente ||
         documento.id_cliente
     );
 
@@ -269,29 +327,63 @@ function mostrarResultadoProcesamiento(data) {
 }
 
 
+
 async function procesarEstadoCuenta(enviar = false) {
 
-    // Confirmar antes de iniciar un envío real.
+    if (
+        procesamientoEnCurso ||
+        envioDocumentoEnCurso
+    ) {
+        return;
+    }
+
+    if (!clienteSeleccionado) {
+
+        mostrarMensajeProcesamiento(
+            "Debe seleccionar un cliente.",
+            "error"
+        );
+
+        return;
+
+    }
+
+    const cliente = clienteSeleccionado;
 
     if (enviar) {
 
-        const confirmado = window.confirm(
-            "Se generará un estado de cuenta ficticio " +
-            "y se enviará al correo autorizado. " +
-            "¿Desea continuar?"
-        );
+        if (
+            !emailHabilitado ||
+            !cliente.correo_disponible
+        ) {
 
-        if (!confirmado) {
+            mostrarMensajeProcesamiento(
+                "El envío no está disponible.",
+                "error"
+            );
 
             return;
 
         }
 
+        const confirmado = window.confirm(
+            `Se generará el estado de cuenta de ` +
+            `${cliente.nombre} y se enviará al correo ` +
+            `registrado en Mecodex.\n\n` +
+            "¿Desea continuar?"
+        );
+
+        if (!confirmado) {
+            return;
+        }
+
     }
 
-    botonGenerar.disabled = true;
+    procesamientoEnCurso = true;
 
-    botonGenerarEnviar.disabled = true;
+    actualizarBotonesProcesamiento();
+
+    renderizarClientes();
 
     panelResultado.hidden = true;
 
@@ -317,7 +409,7 @@ async function procesarEstadoCuenta(enviar = false) {
             },
 
             body: JSON.stringify({
-                id_cliente: "DEMO-LAMBDA",
+                id_cliente: cliente.id_cliente,
                 confirmar_envio: enviar
             }),
 
@@ -327,8 +419,6 @@ async function procesarEstadoCuenta(enviar = false) {
 
         const data = await response.json();
 
-        // Mostrar información disponible ante fallos parciales.
-
         if (
             data.resultado?.procesamiento_completo === false &&
             data.resultado?.generacion
@@ -336,12 +426,14 @@ async function procesarEstadoCuenta(enviar = false) {
 
             mostrarResultadoProcesamiento(data);
 
-            // Actualizar automáticamente el historial.
             await cargarHistorial();
 
         }
 
-        if (!response.ok || data.status !== true) {
+        if (
+            !response.ok ||
+            data.status !== true
+        ) {
 
             throw new Error(
                 data.error?.mensaje ||
@@ -359,7 +451,6 @@ async function procesarEstadoCuenta(enviar = false) {
             "success"
         );
 
-        // Actualizar automáticamente el historial.
         await cargarHistorial();
 
     } catch (error) {
@@ -372,13 +463,16 @@ async function procesarEstadoCuenta(enviar = false) {
 
     } finally {
 
-        botonGenerar.disabled = false;
+        procesamientoEnCurso = false;
 
-        botonGenerarEnviar.disabled = false;
+        actualizarBotonesProcesamiento();
+
+        renderizarClientes();
 
     }
 
 }
+
 
 
 botonGenerar.addEventListener(
@@ -599,7 +693,8 @@ function renderizarHistorial() {
 
         crearCelda(
             fila,
-            documento.id_cliente
+            documento.nombre_cliente ||
+            `Cliente ${documento.id_cliente}`
         );
 
         crearCelda(
@@ -660,6 +755,8 @@ function renderizarHistorial() {
         acciones.appendChild(enlaceDescarga);
 
         if (
+            emailHabilitado &&
+            documento.correo_disponible === true &&
             ["PENDIENTE", "ERROR_ENVIO"].includes(
                 documento.estado_correo
             )
@@ -804,7 +901,26 @@ async function consultarDetalleDocumento(id) {
 
             ["Documento ID", documento.documento_id],
 
-            ["Cliente", documento.id_cliente],
+            ["Cliente",
+                documento.nombre_cliente ||
+                documento.id_cliente
+            ],
+
+            ["ID del cliente", documento.id_cliente],
+
+            ["Saldo total",
+                formatearMoneda(documento.total_deuda)
+            ],
+
+            ["Saldo en mora",
+                formatearMoneda(documento.total_mora)
+            ],
+
+            ["Fecha de corte", documento.fecha_corte],
+
+            ["Correo registrado",
+                documento.correo_disponible ? "Sí" : "No"
+            ],
 
             ["Estado", documento.estado],
 
@@ -932,28 +1048,19 @@ let envioDocumentoEnCurso = false;
 
 async function enviarDocumentoExistente(id) {
 
-    if (envioDocumentoEnCurso) {
-
-        return;
-
-    }
-
     if (
-        botonGenerar.disabled ||
-        botonGenerarEnviar.disabled
+        envioDocumentoEnCurso ||
+        procesamientoEnCurso ||
+        !emailHabilitado
     ) {
-
         return;
-
     }
 
     const confirmado = window.confirm(
-
         "Se enviará el estado de cuenta existente " +
-        "al correo autorizado para pruebas.\n\n" +
+        "al correo registrado para el cliente en Mecodex.\n\n" +
         "No se generará un nuevo documento.\n\n" +
         "¿Desea continuar?"
-
     );
 
     if (!confirmado) {
@@ -964,9 +1071,9 @@ async function enviarDocumentoExistente(id) {
 
     envioDocumentoEnCurso = true;
 
-    botonGenerar.disabled = true;
+    actualizarBotonesProcesamiento();
 
-    botonGenerarEnviar.disabled = true;
+    renderizarClientes();
 
     mostrarMensajeHistorial(
         "Procesando envío mediante AWS Lambda..."
@@ -1053,12 +1160,344 @@ async function enviarDocumentoExistente(id) {
 
             envioDocumentoEnCurso = false;
 
-            botonGenerar.disabled = false;
+            actualizarBotonesProcesamiento();
 
-            botonGenerarEnviar.disabled = false;
+            renderizarClientes();
 
         }
 
     }
 
 }
+
+
+
+
+
+function mostrarMensajeClientes(texto, tipo = "") {
+
+    mensajeClientes.textContent = texto;
+
+    mensajeClientes.className = "message";
+
+    if (tipo) {
+        mensajeClientes.classList.add(tipo);
+    }
+
+}
+
+
+function actualizarBotonesProcesamiento() {
+
+    const ocupado =
+        procesamientoEnCurso ||
+        envioDocumentoEnCurso;
+
+    botonGenerar.disabled =
+        ocupado || !clienteSeleccionado;
+
+    botonGenerarEnviar.disabled =
+        ocupado ||
+        !clienteSeleccionado ||
+        !emailHabilitado ||
+        clienteSeleccionado.correo_disponible !== true;
+
+}
+
+
+function seleccionarCliente(cliente) {
+
+    if (
+        procesamientoEnCurso ||
+        envioDocumentoEnCurso
+    ) {
+        return;
+    }
+
+    clienteSeleccionado = cliente;
+
+    const panel = document.getElementById(
+        "cliente-seleccionado"
+    );
+
+    const mensajeVacio = document.getElementById(
+        "sin-cliente-seleccionado"
+    );
+
+    panel.hidden = !cliente;
+
+    mensajeVacio.hidden = Boolean(cliente);
+
+    if (cliente) {
+
+        asignarResultado(
+            "cliente-nombre",
+            cliente.nombre
+        );
+
+        asignarResultado(
+            "cliente-id",
+            cliente.id_cliente
+        );
+
+        asignarResultado(
+            "cliente-saldo",
+            formatearMoneda(cliente.total_deuda)
+        );
+
+        asignarResultado(
+            "cliente-mora",
+            formatearMoneda(cliente.total_mora)
+        );
+
+        asignarResultado(
+            "cliente-creditos",
+            cliente.creditos_mora
+        );
+
+        asignarResultado(
+            "cliente-correo",
+            cliente.correo_disponible
+                ? "Correo registrado"
+                : "Sin correo registrado"
+        );
+
+        mostrarMensajeProcesamiento(
+            cliente.correo_disponible
+                ? "Cliente seleccionado correctamente."
+                : "El cliente no tiene correo registrado. " +
+                  "Puede generar su estado de cuenta."
+        );
+
+    } else {
+
+        mostrarMensajeProcesamiento(
+            "Seleccione un cliente para continuar."
+        );
+
+    }
+
+    panelResultado.hidden = true;
+
+    actualizarBotonesProcesamiento();
+
+    renderizarClientes();
+
+}
+
+
+function renderizarClientes() {
+
+    clientesBody.replaceChildren();
+
+    const busqueda =
+        buscarCliente.value.trim().toLowerCase();
+
+    const filtro = filtroCorreoCliente.value;
+
+    const clientes = clientesMora.filter(cliente => {
+
+        const texto = [
+            cliente.id_cliente,
+            cliente.nombre,
+            cliente.documento
+        ].join(" ").toLowerCase();
+
+        const coincideBusqueda =
+            texto.includes(busqueda);
+
+        const coincideCorreo =
+            filtro === "TODOS" ||
+            (
+                filtro === "CON_CORREO" &&
+                cliente.correo_disponible
+            ) ||
+            (
+                filtro === "SIN_CORREO" &&
+                !cliente.correo_disponible
+            );
+
+        return coincideBusqueda && coincideCorreo;
+
+    });
+
+    if (clientes.length === 0) {
+
+        const fila = document.createElement("tr");
+
+        const celda = crearCelda(
+            fila,
+            "No se encontraron clientes."
+        );
+
+        celda.colSpan = 7;
+
+        clientesBody.appendChild(fila);
+
+        return;
+
+    }
+
+    clientes.forEach(cliente => {
+
+        const fila = document.createElement("tr");
+
+        crearCelda(fila, cliente.id_cliente);
+
+        crearCelda(fila, cliente.nombre);
+
+        crearCelda(
+            fila,
+            formatearMoneda(cliente.total_deuda)
+        );
+
+        crearCelda(
+            fila,
+            formatearMoneda(cliente.total_mora)
+        );
+
+        crearCelda(
+            fila,
+            cliente.creditos_mora
+        );
+
+        crearCelda(
+            fila,
+            cliente.correo_disponible
+                ? "Disponible"
+                : "Sin correo"
+        );
+
+        const acciones = document.createElement("td");
+
+        const seleccionado =
+            clienteSeleccionado?.id_cliente ===
+            cliente.id_cliente;
+
+        const boton = crearBotonAccion(
+            seleccionado
+                ? "Seleccionado"
+                : "Seleccionar",
+            () => seleccionarCliente(cliente)
+        );
+
+        boton.disabled =
+            seleccionado ||
+            procesamientoEnCurso ||
+            envioDocumentoEnCurso;
+
+        acciones.appendChild(boton);
+
+        fila.appendChild(acciones);
+
+        clientesBody.appendChild(fila);
+
+    });
+
+}
+
+
+async function consultarClientes() {
+
+    if (
+        procesamientoEnCurso ||
+        envioDocumentoEnCurso ||
+        botonConsultarClientes.disabled
+    ) {
+        return;
+    }
+
+    botonConsultarClientes.disabled = true;
+
+    botonConsultarClientes.textContent =
+        "Consultando...";
+
+    seleccionarCliente(null);
+
+    clientesMora = [];
+
+    renderizarClientes();
+
+    mostrarMensajeClientes(
+        "Consultando clientes mediante AWS Lambda..."
+    );
+
+    try {
+
+        const response = await fetch(
+            "/api/clientes/en-mora",
+            {
+                headers: {
+                    "Accept": "application/json"
+                },
+                cache: "no-store"
+            }
+        );
+
+        const data = await response.json();
+
+        if (
+            !response.ok ||
+            data.status !== true
+        ) {
+
+            throw new Error(
+                data.error?.mensaje ||
+                "No fue posible consultar los clientes."
+            );
+
+        }
+
+        clientesMora =
+            data.resultado.clientes;
+
+        renderizarClientes();
+
+        mostrarMensajeClientes(
+            `${clientesMora.length} clientes recuperados. ` +
+            `${data.resultado.clientes_con_correo} ` +
+            "con correo registrado.",
+            "success"
+        );
+
+    } catch (error) {
+
+        clientesMora = [];
+
+        renderizarClientes();
+
+        mostrarMensajeClientes(
+            error.message,
+            "error"
+        );
+
+    } finally {
+
+        botonConsultarClientes.disabled = false;
+
+        botonConsultarClientes.textContent =
+            "Consultar clientes";
+
+    }
+
+}
+
+
+botonConsultarClientes.addEventListener(
+    "click",
+    consultarClientes
+);
+
+buscarCliente.addEventListener(
+    "input",
+    renderizarClientes
+);
+
+filtroCorreoCliente.addEventListener(
+    "change",
+    renderizarClientes
+);
+
+actualizarBotonesProcesamiento();
+
+renderizarClientes();
