@@ -9,6 +9,10 @@ from services.lambda_service import (
     LambdaServiceError,
 )
 
+CLIENTE_ID = "2"
+
+ORIGEN_AUTORIZADO = "http://127.0.0.1:5000"
+
 
 @pytest.fixture
 def lambda_mock():
@@ -27,14 +31,15 @@ def lambda_mock():
                 "total_clientes_con_saldo": 20,
                 "total_clientes_en_mora": 20,
                 "total_creditos_en_mora": 166,
-                "clientes_en_mora_con_correo": 0,
-                "clientes_en_mora_sin_correo": 20,
+                "clientes_en_mora_con_correo": 3,
+                "clientes_en_mora_sin_correo": 17,
             },
         },
         "logs": None,
     }
 
     return service
+
 
 
 @pytest.fixture
@@ -44,9 +49,19 @@ def client(lambda_mock):
         lambda_service=lambda_mock
     )
 
-    app.config["TESTING"] = True
+    app.config.update(
+        TESTING=True,
+        WEB_ALLOWED_ORIGINS={
+            ORIGEN_AUTORIZADO
+        },
+        WEB_ENABLE_EMAIL_SEND=False,
+    )
 
     with app.test_client() as test_client:
+
+        test_client.environ_base[
+            "HTTP_ORIGIN"
+        ] = ORIGEN_AUTORIZADO
 
         yield test_client
 
@@ -222,7 +237,7 @@ def test_generar_estado_cuenta(client, lambda_mock):
             "request_id": "web-test-002",
             "resultado": {
                 "documento_id": "demo-documento-001",
-                "id_cliente": "DEMO-LAMBDA",
+                "id_cliente": CLIENTE_ID,
                 "estado": "GENERADO",
                 "estado_correo": "PENDIENTE",
             },
@@ -232,7 +247,7 @@ def test_generar_estado_cuenta(client, lambda_mock):
     response = client.post(
         "/api/estados-cuenta/generar",
         json={
-            "id_cliente": "DEMO-LAMBDA",
+            "id_cliente": CLIENTE_ID,
         },
     )
 
@@ -245,11 +260,11 @@ def test_generar_estado_cuenta(client, lambda_mock):
     assert data["resultado"]["estado"] == "GENERADO"
 
     lambda_mock.generar_estado_cuenta.assert_called_once_with(
-        id_cliente="DEMO-LAMBDA"
+        id_cliente=CLIENTE_ID
     )
 
 
-def test_generar_cliente_no_autorizado(
+def test_generar_cliente_invalido(
     client,
     lambda_mock,
 ):
@@ -264,7 +279,7 @@ def test_generar_cliente_no_autorizado(
     assert response.status_code == 400
 
     assert response.get_json()["error"]["codigo"] == (
-        "CLIENTE_NO_AUTORIZADO"
+        "CLIENTE_INVALIDO"
     )
 
     lambda_mock.generar_estado_cuenta.assert_not_called()
@@ -294,7 +309,7 @@ def test_generar_origen_no_autorizado(
     response = client.post(
         "/api/estados-cuenta/generar",
         json={
-            "id_cliente": "DEMO-LAMBDA",
+            "id_cliente": CLIENTE_ID,
         },
         headers={
             "Origin": "https://origen-no-autorizado.example"
@@ -318,7 +333,7 @@ def test_envio_web_deshabilitado(
     response = client.post(
         "/api/estados-cuenta/generar-y-enviar",
         json={
-            "id_cliente": "DEMO-LAMBDA",
+            "id_cliente": CLIENTE_ID,
             "confirmar_envio": True,
         },
     )
@@ -344,7 +359,7 @@ def test_envio_sin_confirmacion(
     response = client.post(
         "/api/estados-cuenta/generar-y-enviar",
         json={
-            "id_cliente": "DEMO-LAMBDA",
+            "id_cliente": CLIENTE_ID,
             "confirmar_envio": False,
         },
     )
@@ -388,7 +403,7 @@ def test_generar_y_enviar(client, lambda_mock):
     response = client.post(
         "/api/estados-cuenta/generar-y-enviar",
         json={
-            "id_cliente": "DEMO-LAMBDA",
+            "id_cliente": CLIENTE_ID,
             "confirmar_envio": True,
         },
     )
@@ -406,7 +421,7 @@ def test_generar_y_enviar(client, lambda_mock):
     ] == "ENVIADO"
 
     lambda_mock.generar_y_enviar.assert_called_once_with(
-        id_cliente="DEMO-LAMBDA"
+        id_cliente=CLIENTE_ID
     )
 
 
@@ -439,7 +454,7 @@ def test_generar_y_enviar_fallo_parcial(
     response = client.post(
         "/api/estados-cuenta/generar-y-enviar",
         json={
-            "id_cliente": "DEMO-LAMBDA",
+            "id_cliente": CLIENTE_ID,
             "confirmar_envio": True,
         },
     )
@@ -473,7 +488,7 @@ def test_generar_error_comunicacion(
     response = client.post(
         "/api/estados-cuenta/generar",
         json={
-            "id_cliente": "DEMO-LAMBDA",
+            "id_cliente": CLIENTE_ID,
         },
     )
 
@@ -482,3 +497,116 @@ def test_generar_error_comunicacion(
     assert response.get_json()["error"]["codigo"] == (
         "EJECUCION_NO_CONFIRMADA"
     )
+
+
+
+
+
+def test_consultar_clientes_en_mora(
+    client,
+    lambda_mock,
+):
+
+    lambda_mock.consultar_clientes_en_mora.return_value = {
+        "http_status": 200,
+        "respuesta": {
+            "status": True,
+            "operacion": "consultar_clientes_en_mora",
+            "request_id": "web-clientes-001",
+            "resultado": {
+                "fecha_corte": "2026-12-25 15:00:00",
+                "total_clientes": 1,
+                "clientes_con_correo": 1,
+                "clientes": [
+                    {
+                        "id_cliente": CLIENTE_ID,
+                        "nombre": "Cliente de prueba",
+                        "total_deuda": 1310,
+                        "total_mora": 1310,
+                        "creditos_mora": 2,
+                        "correo_disponible": True,
+                    }
+                ],
+            },
+        },
+    }
+
+    response = client.get(
+        "/api/clientes/en-mora"
+    )
+
+    assert response.status_code == 200
+
+    data = response.get_json()
+
+    assert data["status"] is True
+
+    assert data["request_id"] == "web-clientes-001"
+
+    assert data["resultado"]["total_clientes"] == 1
+
+    cliente = data["resultado"]["clientes"][0]
+
+    assert cliente["id_cliente"] == CLIENTE_ID
+
+    assert cliente["correo_disponible"] is True
+
+    assert "correo" not in cliente
+
+    lambda_mock.consultar_clientes_en_mora.assert_called_once()
+
+
+
+
+def test_consultar_clientes_error_lambda(
+    client,
+    lambda_mock,
+):
+
+    lambda_mock.consultar_clientes_en_mora.side_effect = (
+        LambdaServiceError(
+            "Error de conexión simulado."
+        )
+    )
+
+    response = client.get(
+        "/api/clientes/en-mora"
+    )
+
+    assert response.status_code == 502
+
+    data = response.get_json()
+
+    assert data["status"] is False
+
+    assert data["error"]["codigo"] == (
+        "LAMBDA_NO_DISPONIBLE"
+    )
+
+
+
+
+def test_generar_sin_origen(
+    client,
+    lambda_mock,
+):
+
+    client.environ_base.pop(
+        "HTTP_ORIGIN",
+        None,
+    )
+
+    response = client.post(
+        "/api/estados-cuenta/generar",
+        json={
+            "id_cliente": CLIENTE_ID
+        },
+    )
+
+    assert response.status_code == 403
+
+    assert response.get_json()["error"]["codigo"] == (
+        "ORIGEN_NO_AUTORIZADO"
+    )
+
+    lambda_mock.generar_estado_cuenta.assert_not_called()

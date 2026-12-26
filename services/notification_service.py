@@ -115,8 +115,9 @@ class NotificationService:
                 "El destinatario no está disponible."
             )
 
-        # Alcance académico: no permitir envíos
-        # a destinatarios reales.
+        # Alcance académico: mantener identificados
+        # los mensajes como pruebas, utilizando el
+        # correo registrado en Mecodex.
 
         if not self.email.test_mode:
             raise NotificationError(

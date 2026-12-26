@@ -64,26 +64,26 @@ class EmailService:
 
         self.test_mode = test_mode == "true"
 
-        self.test_recipient = os.getenv(
-            "TEST_RECIPIENT", ""
-        ).strip()
 
         if not self.user or not self.password:
             raise EmailConfigurationError(
                 "Las credenciales SMTP no están configuradas."
             )
 
-        if self.test_mode and not self.test_recipient:
-            raise EmailConfigurationError(
-                "No se configuró TEST_RECIPIENT."
-            )
+
 
     def resolver_destinatario(self, destinatario):
+        """
+        Valida y conserva el correo electrónico recibido
+        desde Mecodex, sin redireccionarlo.
+        """
 
-        if self.test_mode:
-            destinatario = self.test_recipient
+        if not isinstance(destinatario, str):
+            raise EmailServiceError(
+                "El destinatario no es válido."
+            )
 
-        destinatario = (destinatario or "").strip()
+        destinatario = destinatario.strip()
 
         if (
             destinatario.count("@") != 1
@@ -102,12 +102,19 @@ class EmailService:
 
         usuario, dominio = destinatario.split("@")
 
-        if not usuario or not dominio:
+        if (
+            not usuario
+            or not dominio
+            or "." not in dominio
+            or dominio.startswith(".")
+            or dominio.endswith(".")
+        ):
             raise EmailServiceError(
                 "El destinatario no es válido."
             )
 
         return destinatario
+
 
     def construir_mensaje(
         self,

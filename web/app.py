@@ -1,10 +1,16 @@
 
+import os
+import re
 import logging
+
+from io import BytesIO
 
 from flask import (
     Flask,
     jsonify,
     render_template,
+    request,
+    send_file,
 )
 
 from services.lambda_service import (
@@ -12,26 +18,13 @@ from services.lambda_service import (
     LambdaServiceError,
 )
 
-import os
-import logging
-
-from flask import (
-    Flask,
-    jsonify,
-    render_template,
-    request,
-)
-
-from io import BytesIO
-
-from flask import send_file
-
 from services.document_service import (
     DocumentService,
     DocumentServiceError,
     DocumentNotFoundError,
     DocumentIntegrityError,
 )
+
 
 
 logger = logging.getLogger(__name__)
@@ -44,21 +37,32 @@ def create_app(
 
     app = Flask(__name__)
 
+
     app.config.update(
         APP_NAME="Mecodex Cloud Automation",
         DEBUG=False,
-    )
-
-    app.config.update(
-        DEMO_CLIENT_ID="DEMO-LAMBDA",
         WEB_ENABLE_EMAIL_SEND=(
             os.getenv(
                 "WEB_ENABLE_EMAIL_SEND",
                 "false",
             ).lower() == "true"
         ),
+        WEB_ALLOWED_ORIGINS={
+            origen.strip().rstrip("/")
+            for origen in os.getenv(
+                "WEB_ALLOWED_ORIGINS",
+                (
+                    "http://127.0.0.1:5000,"
+                    "http://localhost:5000,"
+                    "http://127.0.0.1:5001,"
+                    "http://localhost:5001"
+                ),
+            ).split(",")
+            if origen.strip()
+        },
         MAX_CONTENT_LENGTH=16 * 1024,
     )
+
 
     # Obtener el servicio de invocación.
     # Permite inyectar servicios simulados en las pruebas.
@@ -86,6 +90,7 @@ def create_app(
         return render_template(
             "dashboard.html",
             app_name=app.config["APP_NAME"],
+            email_enabled=app.config["WEB_ENABLE_EMAIL_SEND"],
         )
 
     # 2. Verificar disponibilidad de Flask
@@ -187,15 +192,65 @@ def create_app(
         }), http_status
 
 
+    @app.get("/api/clientes/en-mora")
+    def consultar_clientes_en_mora():
+
+        try:
+
+            service = obtener_lambda_service()
+
+            resultado = (
+                service.consultar_clientes_en_mora()
+            )
+
+            respuesta = resultado["respuesta"]
+
+            if respuesta.get("status") is not True:
+                return respuesta_error(
+                    "CONSULTA_NO_COMPLETADA",
+                    "No fue posible consultar los clientes.",
+                    502,
+                )
+
+            return jsonify({
+                "status": True,
+                "request_id": respuesta.get(
+                    "request_id"
+                ),
+                "resultado": respuesta["resultado"],
+            }), 200
+
+        except LambdaServiceError:
+
+            return respuesta_error(
+                "LAMBDA_NO_DISPONIBLE",
+                "No fue posible establecer comunicación "
+                "con AWS Lambda.",
+                502,
+            )
+
+        except Exception as exc:
+
+            logger.error(
+                "Error consultando clientes: %s",
+                type(exc).__name__,
+            )
+
+            return respuesta_error(
+                "ERROR_INTERNO",
+                "No fue posible consultar los clientes.",
+                500,
+            )
+
+
+
     def procesar_estado_cuenta(operacion):
 
         # 1. Validar origen de la solicitud
 
         origen = request.headers.get("Origin")
 
-        origen_esperado = request.host_url.rstrip("/")
-
-        if origen and origen != origen_esperado:
+        if origen not in app.config["WEB_ALLOWED_ORIGINS"]:
 
             return respuesta_error(
                 "ORIGEN_NO_AUTORIZADO",
@@ -223,17 +278,26 @@ def create_app(
                 400,
             )
 
-        # 3. Validar cliente de demostración
+        # 3. Validar identificador del cliente
 
         id_cliente = datos.get("id_cliente")
 
-        if id_cliente != app.config["DEMO_CLIENT_ID"]:
-
+        if (
+            isinstance(id_cliente, bool)
+            or not isinstance(id_cliente, (str, int))
+            or not re.fullmatch(
+                r"[0-9]+",
+                str(id_cliente).strip(),
+            )
+        ):
             return respuesta_error(
-                "CLIENTE_NO_AUTORIZADO",
-                "Solo se permite el cliente de demostración.",
+                "CLIENTE_INVALIDO",
+                "Debe seleccionar un cliente válido.",
                 400,
             )
+
+        id_cliente = str(id_cliente).strip()
+
 
         # 4. Validar autorización de envío
 
@@ -514,14 +578,7 @@ def create_app(
 
         origen = request.headers.get("Origin")
 
-        origenes_permitidos = {
-            "http://127.0.0.1:5000",
-            "http://localhost:5000",
-            "http://127.0.0.1:5001",
-            "http://localhost:5001",
-        }
-
-        if origen not in origenes_permitidos:
+        if origen not in app.config["WEB_ALLOWED_ORIGINS"]:
 
             return respuesta_error(
                 "ORIGEN_NO_AUTORIZADO",

@@ -20,17 +20,21 @@ DOCUMENTO_ID = (
 
 BUCKET = "mecodex-test-bucket"
 
+EMPRESA_DOCUMENTO = "1116555111"
+CLIENTE_ID = "2"
+
 PDF_CONTENT = b"%PDF-1.4\nDocumento de prueba\n%%EOF"
 
 RECORD_KEY = (
-    "records/DEMO-LAMBDA/DEMO-LAMBDA/"
+    f"records/{EMPRESA_DOCUMENTO}/{CLIENTE_ID}/"
     f"2026/12/24/{DOCUMENTO_ID}.json"
 )
 
 PDF_KEY = (
-    "statements/DEMO-LAMBDA/DEMO-LAMBDA/"
+    f"statements/{EMPRESA_DOCUMENTO}/{CLIENTE_ID}/"
     f"2026/12/24/{DOCUMENTO_ID}.pdf"
 )
+
 
 
 @pytest.fixture
@@ -38,7 +42,13 @@ def registro():
 
     return {
         "documento_id": DOCUMENTO_ID,
-        "id_cliente": "DEMO-LAMBDA",
+        "id_cliente": CLIENTE_ID,
+        "nombre_cliente": "Cliente de prueba",
+        "nombre_empresa": "Tienda",
+        "fecha_corte": "2026-12-24 14:48:00",
+        "total_deuda": 1310,
+        "total_mora": 1310,
+        "correo_disponible": True,
         "estado": "GENERADO",
         "estado_correo": "ENVIADO",
         "fecha_generacion": (
@@ -149,7 +159,11 @@ def test_obtener_documento(service):
 
     assert documento["documento_id"] == DOCUMENTO_ID
 
-    assert documento["id_cliente"] == "DEMO-LAMBDA"
+    assert documento["id_cliente"] == CLIENTE_ID
+    assert documento["nombre_cliente"] == "Cliente de prueba"
+    assert documento["total_deuda"] == 1310
+    assert documento["total_mora"] == 1310
+    assert documento["correo_disponible"] is True
 
     assert documento["estado"] == "GENERADO"
 
@@ -284,7 +298,7 @@ def test_cliente_no_autorizado(
     registro,
 ):
 
-    registro["id_cliente"] = "CLIENTE-REAL"
+    registro["id_cliente"] = "999"
 
     with pytest.raises(DocumentIntegrityError):
 
@@ -306,3 +320,44 @@ def test_obtener_referencia_envio(service):
     assert referencia["estado_correo"] == "ENVIADO"
 
     print("\nReferencia documental de envío validada.")
+
+
+
+
+
+def test_listar_documentos_otra_empresa(
+    service,
+    storage_mock,
+):
+
+    storage_mock.list_files.return_value = [
+        {
+            "key": (
+                "records/9999999999/2/"
+                f"2026/12/24/{DOCUMENTO_ID}.json"
+            )
+        }
+    ]
+
+    assert service.listar_documentos() == []
+
+    storage_mock.download_file.assert_not_called()
+
+
+def test_excluir_documentos_demo(
+    service,
+    storage_mock,
+):
+
+    storage_mock.list_files.return_value = [
+        {
+            "key": (
+                "records/DEMO-LAMBDA/DEMO-LAMBDA/"
+                f"2026/12/24/{DOCUMENTO_ID}.json"
+            )
+        }
+    ]
+
+    assert service.listar_documentos() == []
+
+    storage_mock.download_file.assert_not_called()
