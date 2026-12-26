@@ -166,6 +166,20 @@ class LambdaService:
             incluir_logs=incluir_logs,
         )
 
+
+    def consultar_clientes_en_mora(
+        self,
+        incluir_logs=False,
+    ):
+
+        return self.invocar(
+            evento={
+                "operacion": "consultar_clientes_en_mora"
+            },
+            incluir_logs=incluir_logs,
+        )
+
+
     def generar_estado_cuenta(
         self,
         id_cliente,

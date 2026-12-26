@@ -92,7 +92,7 @@ def test_construir_mensaje(
     print("\n=== CONSTRUCCIÓN DEL MENSAJE ===")
 
     # Verificar redirección del destinatario
-    assert str(mensaje["To"]) == "pruebas@example.com"
+    assert str(mensaje["To"]) == "cliente@example.com"
 
     assert str(mensaje["Subject"]).startswith(
         "[PRUEBA]"

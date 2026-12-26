@@ -10,6 +10,11 @@ import hashlib
 
 from services.storage_service import StorageService
 
+CLIENTE_ID = "2"
+CLIENTE_ENVIO_INTEGRAL_ID = "10"
+
+EMPRESA_DOCUMENTO = "1116555111"
+
 
 @pytest.mark.integration
 def test_lambda_remota_consultar_cartera():
@@ -113,7 +118,7 @@ def test_lambda_remota_generar_estado_cuenta():
     # 1. Solicitar generación del documento desde AWS Lambda
 
     resultado = service.generar_estado_cuenta(
-        id_cliente="DEMO-LAMBDA",
+        id_cliente=CLIENTE_ID,
         incluir_logs=True,
     )
 
@@ -152,7 +157,7 @@ def test_lambda_remota_generar_estado_cuenta():
 
     assert documento["estado_correo"] == "PENDIENTE"
 
-    assert documento["id_cliente"] == "DEMO-LAMBDA"
+    assert documento["id_cliente"] == CLIENTE_ID
 
     assert documento["documento_id"]
 
@@ -216,7 +221,7 @@ def test_lambda_remota_generar_estado_cuenta():
         documento["documento_id"]
     )
 
-    assert registro["id_cliente"] == "DEMO-LAMBDA"
+    assert registro["id_cliente"] == CLIENTE_ID
 
     assert registro["estado"] == "GENERADO"
 
@@ -276,7 +281,7 @@ def test_lambda_remota_enviar_estado_cuenta():
     # 1. Generar documento ficticio desde Lambda
 
     generacion = service.generar_estado_cuenta(
-        id_cliente="DEMO-LAMBDA",
+        id_cliente=CLIENTE_ID,
         incluir_logs=True,
     )
 
@@ -405,7 +410,7 @@ def test_lambda_remota_enviar_estado_cuenta():
 
     assert (
         respuesta_duplicada["error"]["codigo"]
-        == "NOTIFICACION_RECHAZADA"
+        == "OPERACION_INVALIDA"
     )
 
     registro_final = json.loads(
@@ -461,7 +466,7 @@ def test_lambda_remota_generar_y_enviar():
     # mediante una única invocación
 
     resultado = service.generar_y_enviar(
-        id_cliente="DEMO-LAMBDA",
+        id_cliente=CLIENTE_ENVIO_INTEGRAL_ID,
         incluir_logs=True,
     )
 
@@ -508,7 +513,7 @@ def test_lambda_remota_generar_y_enviar():
 
     assert generacion["estado"] == "GENERADO"
 
-    assert generacion["id_cliente"] == "DEMO-LAMBDA"
+    assert generacion["id_cliente"] == CLIENTE_ENVIO_INTEGRAL_ID
 
     assert generacion["estado_correo"] == "PENDIENTE"
 
@@ -635,3 +640,66 @@ def test_lambda_remota_generar_y_enviar():
     print("Invocaciones Lambda realizadas: 1")
 
     print("\nFlujo integral remoto validado correctamente.")
+
+
+
+
+@pytest.mark.integration
+def test_lambda_remota_consultar_clientes_en_mora():
+
+    service = LambdaService()
+
+    resultado = service.consultar_clientes_en_mora(
+        incluir_logs=True
+    )
+
+    respuesta = resultado["respuesta"]
+
+    print("\n=== CONSULTA REMOTA DE CLIENTES ===")
+
+    print(json.dumps(
+        respuesta,
+        indent=4,
+        ensure_ascii=False,
+    ))
+
+    if resultado["logs"]:
+        print(resultado["logs"])
+
+    assert resultado["http_status"] == 200
+
+    assert respuesta["status"] is True, respuesta
+
+    assert respuesta["operacion"] == (
+        "consultar_clientes_en_mora"
+    )
+
+    assert respuesta["request_id"]
+
+    datos = respuesta["resultado"]
+
+    clientes = datos["clientes"]
+
+    assert datos["total_clientes"] == len(
+        clientes
+    )
+
+    assert datos["clientes_con_correo"] == sum(
+        1
+        for cliente in clientes
+        if cliente["correo_disponible"]
+    )
+
+    assert all(
+        "correo" not in cliente
+        for cliente in clientes
+    )
+
+    print("\nClientes recuperados:", len(clientes))
+
+    print(
+        "Clientes con correo:",
+        datos["clientes_con_correo"]
+    )
+
+    print("Consulta remota validada correctamente.")

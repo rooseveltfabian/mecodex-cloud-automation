@@ -22,19 +22,28 @@ class DocumentIntegrityError(DocumentServiceError):
 
 class DocumentService:
 
+
+    EMPRESA_DOCUMENTO = "1116555111"
+
     RECORDS_PREFIX = (
-        "records/DEMO-LAMBDA/DEMO-LAMBDA/"
+        f"records/{EMPRESA_DOCUMENTO}/"
     )
 
     STATEMENTS_PREFIX = (
-        "statements/DEMO-LAMBDA/DEMO-LAMBDA/"
+        f"statements/{EMPRESA_DOCUMENTO}/"
     )
 
     RECORD_PATTERN = re.compile(
-        r"^records/DEMO-LAMBDA/DEMO-LAMBDA/"
+        rf"^records/{re.escape(EMPRESA_DOCUMENTO)}/"
+        r"([0-9]+)/"
         r"\d{4}/\d{2}/\d{2}/"
-        r"[0-9a-f-]{36}\.json$"
+        r"([0-9a-f]{8}-"
+        r"[0-9a-f]{4}-"
+        r"[0-9a-f]{4}-"
+        r"[0-9a-f]{4}-"
+        r"[0-9a-f]{12})\.json$"
     )
+
 
     def __init__(self, storage_service=None):
 
@@ -71,11 +80,19 @@ class DocumentService:
                 "Registro documental inválido."
             )
 
-        if not self.RECORD_PATTERN.fullmatch(registro_key):
 
+        coincidencia = self.RECORD_PATTERN.fullmatch(
+            registro_key
+        )
+
+        if not coincidencia:
             raise DocumentIntegrityError(
                 "Ruta de almacenamiento no autorizada."
             )
+
+        id_cliente_ruta = coincidencia.group(1)
+        documento_id_ruta = coincidencia.group(2)
+
 
         documento_id = self.validar_documento_id(
             registro.get("documento_id")
@@ -89,11 +106,17 @@ class DocumentService:
                 "Identificador documental inconsistente."
             )
 
-        if registro.get("id_cliente") != "DEMO-LAMBDA":
 
+        if str(registro.get("id_cliente")) != id_cliente_ruta:
             raise DocumentIntegrityError(
-                "Cliente no autorizado."
+                "El cliente no corresponde a la ruta del documento."
             )
+
+        if documento_id != documento_id_ruta:
+            raise DocumentIntegrityError(
+                "El identificador documental no coincide."
+            )
+
 
         if registro.get("estado") != "GENERADO":
 
@@ -182,14 +205,30 @@ class DocumentService:
 
         return registro
 
+
     @staticmethod
     def _resumir_documento(registro):
 
         return {
             "documento_id": registro["documento_id"],
             "id_cliente": registro["id_cliente"],
+            "nombre_cliente": registro.get(
+                "nombre_cliente"
+            ),
+            "fecha_corte": registro.get(
+                "fecha_corte"
+            ),
             "fecha_generacion": registro.get(
                 "fecha_generacion"
+            ),
+            "total_deuda": registro.get(
+                "total_deuda"
+            ),
+            "total_mora": registro.get(
+                "total_mora"
+            ),
+            "correo_disponible": registro.get(
+                "correo_disponible", False
             ),
             "estado": registro["estado"],
             "estado_correo": registro.get(
@@ -204,6 +243,7 @@ class DocumentService:
             "tamano_pdf": registro["pdf"]["size"],
             "sha256": registro["pdf"]["sha256"],
         }
+
 
     def listar_documentos(self):
 
@@ -332,7 +372,7 @@ class DocumentService:
         return contenido
 
 
-    
+
     def obtener_referencia_envio(self, documento_id):
 
         registro_key, registro = self._buscar_registro(

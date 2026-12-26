@@ -10,11 +10,15 @@ import pytest
 import hashlib
 
 from services.storage_service import StorageService
+from services.mecodex_api import MecodexAPI
 
 
 lambda_module = importlib.import_module(
     "lambda.lambda_function"
 )
+
+EMPRESA_DOCUMENTO = "1116555111"
+CLIENTE_ID = "2"
 
 
 @pytest.fixture
@@ -159,7 +163,7 @@ def test_lambda_generar_estado_cuenta(
 
     evento = {
         "operacion": "generar_estado_cuenta",
-        "id_cliente": "DEMO-LAMBDA",
+        "id_cliente": CLIENTE_ID,
     }
 
     respuesta = lambda_module.lambda_handler(
@@ -189,7 +193,7 @@ def test_lambda_generar_estado_cuenta(
 
     assert resultado["estado_correo"] == "PENDIENTE"
 
-    assert resultado["id_cliente"] == "DEMO-LAMBDA"
+    assert resultado["id_cliente"] == CLIENTE_ID
 
     assert resultado["documento_id"]
 
@@ -305,7 +309,7 @@ def test_lambda_enviar_estado_cuenta(
         lambda_module.lambda_handler(
             {
                 "operacion": "generar_estado_cuenta",
-                "id_cliente": "DEMO-LAMBDA",
+                "id_cliente": CLIENTE_ID,
             },
             contexto_lambda,
         )
@@ -369,6 +373,28 @@ def test_lambda_enviar_estado_cuenta(
 
     envio_mock.assert_called_once()
 
+
+    api = MecodexAPI()
+
+    cliente = api.obtener_cliente(CLIENTE_ID)
+
+    assert cliente is not None
+
+    correo_esperado = cliente["correo"].strip()
+
+    argumentos_envio = envio_mock.call_args.kwargs
+
+    assert argumentos_envio["destinatario"] == correo_esperado
+
+    assert argumentos_envio["nombre_cliente"] == (
+        cliente["nombre"]
+    )
+
+    assert argumentos_envio["pdf_content"].startswith(
+        b"%PDF-"
+    )
+
+
     # 4. Validar registro almacenado
 
     storage = StorageService()
@@ -398,7 +424,7 @@ def test_lambda_enviar_estado_cuenta(
 
     assert (
         respuesta_duplicada["error"]["codigo"]
-        == "NOTIFICACION_RECHAZADA"
+        == "OPERACION_INVALIDA"
     )
 
     envio_mock.assert_called_once()
@@ -433,7 +459,7 @@ def test_lambda_generar_y_enviar(
 
     evento = {
         "operacion": "generar_y_enviar",
-        "id_cliente": "DEMO-LAMBDA",
+        "id_cliente": CLIENTE_ID,
     }
 
     respuesta = lambda_module.lambda_handler(
@@ -517,7 +543,7 @@ def test_lambda_generar_y_enviar_fallo_parcial(
     respuesta = lambda_module.lambda_handler(
         {
             "operacion": "generar_y_enviar",
-            "id_cliente": "DEMO-LAMBDA",
+            "id_cliente": CLIENTE_ID,
         },
         contexto_lambda,
     )
@@ -604,3 +630,114 @@ def test_lambda_enviar_registro_invalido(
     )
 
     service_mock.assert_not_called()
+
+
+
+
+@pytest.mark.integration
+def test_lambda_consultar_clientes_en_mora(
+    contexto_lambda,
+):
+
+    respuesta = lambda_module.lambda_handler(
+        {
+            "operacion": "consultar_clientes_en_mora"
+        },
+        contexto_lambda,
+    )
+
+    assert respuesta["status"] is True
+
+    resultado = respuesta["resultado"]
+
+    clientes = resultado["clientes"]
+
+    assert resultado["total_clientes"] == len(
+        clientes
+    )
+
+    assert resultado["clientes_con_correo"] == sum(
+        1
+        for cliente in clientes
+        if cliente["correo_disponible"]
+    )
+
+    assert all(
+        cliente["id_cliente"]
+        for cliente in clientes
+    )
+
+    assert all(
+        "correo" not in cliente
+        for cliente in clientes
+    )
+
+    print("\nConsulta de clientes validada.")
+
+
+
+
+def test_lambda_empresa_no_autorizada(
+    contexto_lambda,
+    monkeypatch,
+):
+
+    api_mock = Mock()
+
+    api_mock.obtener_estado_cuenta.return_value = {
+        "status": True,
+        "fecha_hora": "2026-12-25 15:00:00",
+        "empresa": {
+            "documento": "9999999999",
+            "nombre": "Empresa no autorizada",
+        },
+        "clientes": [],
+    }
+
+    monkeypatch.setattr(
+        lambda_module,
+        "MecodexAPI",
+        Mock(return_value=api_mock),
+    )
+
+    respuesta = lambda_module.lambda_handler(
+        {
+            "operacion": "consultar_clientes_en_mora"
+        },
+        contexto_lambda,
+    )
+
+    assert respuesta["status"] is False
+
+    assert respuesta["error"]["codigo"] == (
+        "OPERACION_INVALIDA"
+    )
+
+    api_mock.obtener_clientes_en_mora.assert_not_called()
+
+
+
+@pytest.mark.integration
+def test_lambda_generar_cliente_sin_correo(
+    contexto_lambda,
+):
+
+    respuesta = lambda_module.lambda_handler(
+        {
+            "operacion": "generar_estado_cuenta",
+            "id_cliente": "12",
+        },
+        contexto_lambda,
+    )
+
+    assert respuesta["status"] is True
+
+    resultado = respuesta["resultado"]
+
+    assert resultado["id_cliente"] == "12"
+
+    assert resultado["estado"] == "GENERADO"
+
+    assert resultado["correo_disponible"] is False
+
+    assert resultado["estado_correo"] == "SIN_CORREO"
